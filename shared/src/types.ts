@@ -161,6 +161,7 @@ export interface Specimen {
   site: string;
   laterality: Laterality | null;
   description: string | null;
+  ward: string | null;
   collectedAt: string | null;
   receivedAt: string;
   grossDescription: string | null;
@@ -1023,6 +1024,10 @@ export interface Breakpoint {
   unit: string | null;
   firstLine: boolean;
   active: boolean;
+  sourceUrl?: string | null;
+  sourceCitation?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
 }
 
 export interface SusceptibilityResult {
@@ -1036,6 +1041,7 @@ export interface SusceptibilityResult {
   interpretation: AstInterpretation;
   breakpointId: string | null;
   standard: BreakpointStandard | null;
+  breakpointVersion?: string | null;
   unit: string | null;
   notes: string | null;
 }
@@ -1047,6 +1053,8 @@ export interface Culture {
   patientId: string;
   patientName: string;
   testRequestId: string;
+  specimenId: string | null;
+  ward: string | null;
   status: string;
   specimenType: string;
   plateType: string | null;
@@ -1057,7 +1065,13 @@ export interface Culture {
   colonyCount: string | null;
   notes: string | null;
   resistanceFlags: string[];
+  ruleFlags: string[];
   reportedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  approvedByRole: string | null;
+  reportText: string | null;
+  reportVersion: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -1069,6 +1083,7 @@ export interface Isolate {
   organismName: string;
   gram: OrganismGram | null;
   notes: string | null;
+  identifiedAt: string | null;
 }
 
 export interface AntibiogramRow {
@@ -1081,6 +1096,40 @@ export interface AntibiogramRow {
   intermediate: number;
   resistant: number;
   susceptibilityPercent: number;
+  ward?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  warning?: string | null;
+  insufficientData?: boolean;
+}
+
+export interface MicroRule {
+  id: string;
+  code: string;
+  name: string;
+  organismCode: string | null;
+  antibioticCode: string | null;
+  expectedInterpretation: AstInterpretation | null;
+  flagWhenDifferent: boolean;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  message: string;
+  active: boolean;
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+export interface MicroReport {
+  cultureId: string;
+  caseId: string;
+  accessionNumber: string;
+  patientName: string;
+  reportText: string;
+  version: number;
+  status: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  isolates: Isolate[];
+  susceptibilities: SusceptibilityResult[];
 }
 
 // ─────────────────────────────────────────────────────────────

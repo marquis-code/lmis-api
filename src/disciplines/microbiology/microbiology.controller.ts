@@ -49,6 +49,18 @@ export class MicrobiologyController {
     return this.micro.createBreakpoint(body, currentActor());
   }
 
+  @Post('breakpoints/import')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
+  importBreakpoints(@Body() body: unknown) {
+    return this.micro.importBreakpoints(body, currentActor());
+  }
+
+  @Post('breakpoints/:id/approve')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
+  approveBreakpoint(@Param('id') id: string) {
+    return this.micro.approveBreakpoint(id, currentActor());
+  }
+
   @Get('cultures')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
   cultures(@Query('status') status?: string) {
@@ -61,10 +73,46 @@ export class MicrobiologyController {
     return this.micro.createCulture(body, currentActor());
   }
 
+  @Post('specimens/receive')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST', 'TECHNOLOGIST')
+  receiveSpecimen(@Body() body: unknown) {
+    return this.micro.receiveSpecimen(body, currentActor());
+  }
+
   @Get('cultures/:id')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
   culture(@Param('id') id: string) {
     return this.micro.culture(id);
+  }
+
+  @Get('cultures/:id/report')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
+  cultureReport(@Param('id') id: string) {
+    return this.micro.report(id);
+  }
+
+  @Post('cultures/:id/approve')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
+  approveCulture(@Param('id') id: string, @Body() body: unknown) {
+    return this.micro.approveCulture(id, body, currentActor());
+  }
+
+  @Get('rules')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
+  rules() {
+    return this.micro.rules();
+  }
+
+  @Post('rules')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
+  createRule(@Body() body: unknown) {
+    return this.micro.createRule(body, currentActor());
+  }
+
+  @Post('rules/:id/approve')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
+  approveRule(@Param('id') id: string) {
+    return this.micro.approveRule(id, currentActor());
   }
 
   @Patch('cultures/:id')
@@ -87,8 +135,28 @@ export class MicrobiologyController {
 
   @Get('antibiogram')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
-  antibiogram(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.micro.antibiogram(from, to);
+  antibiogram(@Query('from') from?: string, @Query('to') to?: string, @Query('ward') ward?: string) {
+    return this.micro.antibiogram(from, to, ward);
+  }
+
+  @Post('whonet/approvals')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
+  approveWhonet(@Body() body: unknown) {
+    return this.micro.approveWhonet(body, currentActor());
+  }
+
+  @Get('whonet/export/:approvalId')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
+  async whonetLineList(
+    @Param('approvalId') approvalId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const csv = await this.micro.whonetLineList(approvalId);
+    response.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="whonet-line-list-anonymized.csv"',
+    });
+    return csv;
   }
 
   @Get('whonet')
@@ -97,8 +165,9 @@ export class MicrobiologyController {
     @Res({ passthrough: true }) response: Response,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('ward') ward?: string,
   ) {
-    const csv = await this.micro.whonet(from, to);
+    const csv = await this.micro.whonet(from, to, ward);
     response.set({
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="whonet-export.csv"',

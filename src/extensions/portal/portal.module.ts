@@ -6,6 +6,7 @@ import { CustodyModule } from '../../core/custody/custody.module';
 import { LabModelName, LabSchema } from '../../core/labs/lab.schema';
 import { NotificationsModule } from '../../core/notifications/notifications.module';
 import { PatientModelName, PatientSchema } from '../../core/patients/patient.schema';
+import { CultureModelName, CultureSchema } from '../../disciplines/microbiology/microbiology.schema';
 import { PdfModule } from '../../disciplines/histopathology/pdf/pdf.module';
 import { ResultsModule } from '../../core/results/results.module';
 import { ResultSetModelName, ResultSetSchema } from '../../core/results/result.schema';
@@ -36,6 +37,7 @@ import { PortalService } from './portal.service';
       { name: ReportModelName, schema: ReportSchema },
       { name: ReportVersionModelName, schema: ReportVersionSchema },
       { name: ResultSetModelName, schema: ResultSetSchema },
+      { name: CultureModelName, schema: CultureSchema },
     ]),
   ],
   controllers: [PortalController],

@@ -47,6 +47,12 @@ export const specimenInputSchema = z.object({
     .max(2_000)
     .optional()
     .transform((value) => value || undefined),
+  ward: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => value || undefined),
   collectedAt: z.string().datetime({ offset: true }).optional(),
 });
 export type SpecimenInput = z.infer<typeof specimenInputSchema>;

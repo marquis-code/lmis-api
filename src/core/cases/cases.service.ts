@@ -154,6 +154,7 @@ export class CasesService {
           site: input.site.trim(),
           laterality: input.laterality ?? null,
           description: input.description?.trim() || null,
+          ward: input.ward?.trim() || null,
           collectedAt: input.collectedAt ? new Date(input.collectedAt) : null,
           receivedAt,
           status: 'ACCESSIONED',

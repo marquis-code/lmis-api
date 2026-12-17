@@ -72,6 +72,25 @@ export class PortalController {
     return this.portal.getCase(id, user.id, user.email);
   }
 
+  @Get('micro-reports')
+  @Roles('REFERRER', 'LAB_ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Released microbiology reports for the signed-in referrer' })
+  microReports(@CurrentUser() user: AuthenticatedUser) {
+    return this.portal.microReports(user.id, user.email);
+  }
+
+  @Get('micro-reports/:id')
+  @Roles('REFERRER', 'LAB_ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Open a released microbiology report' })
+  microReport(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.portal.microReport(id, user.id, user.email);
+  }
+
   @Get('results/:id/pdf')
   @Roles('REFERRER', 'LAB_ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()

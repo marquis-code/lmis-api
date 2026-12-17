@@ -36,6 +36,7 @@ import { ResultPdfService } from '../../core/results/result-pdf.service';
 import { PortalTokenModelName, type PortalTokenEntity } from './portal-token.schema';
 import type { PortalRequestDto, PortalVerifyDto } from './dto/portal.dto';
 import type { PortalResultSummary } from '@lims/shared';
+import { CultureModelName, type CultureEntity } from '../../disciplines/microbiology/microbiology.schema';
 
 @Injectable()
 export class PortalService {
@@ -47,6 +48,7 @@ export class PortalService {
     @InjectModel(PatientModelName) private readonly patientModel: Model<PatientEntity>,
     @InjectModel(ReportModelName) private readonly reportModel: Model<ReportEntity>,
     @InjectModel(ResultSetModelName) private readonly resultModel: Model<ResultSetEntity>,
+    @InjectModel(CultureModelName) private readonly cultureModel: Model<CultureEntity>,
     private readonly auth: AuthService,
     private readonly notifications: NotificationService,
     private readonly assembler: ReportAssemblerService,
@@ -254,6 +256,54 @@ export class PortalService {
       throw new ForbiddenException('This report has not been released to the referrer yet.');
     }
     return this.pdf.getOrGenerate(report._id.toString());
+  }
+
+  async microReports(userId: string, email: string): Promise<Record<string, unknown>[]> {
+    const ownedCases = await this.caseModel
+      .find({
+        $or: [
+          { 'referringClinician.referrerUserId': new Types.ObjectId(userId) },
+          { 'referringClinician.email': email.toLowerCase() },
+        ],
+      })
+      .select('_id accessionNumber')
+      .exec();
+    const caseIds = ownedCases.map((caseDoc) => caseDoc._id);
+    const cultures = await this.cultureModel
+      .find({ caseId: { $in: caseIds }, status: 'REPORTED', approvedAt: { $ne: null } })
+      .sort({ approvedAt: -1 })
+      .exec();
+    const caseMap = new Map(ownedCases.map((caseDoc) => [caseDoc._id.toString(), caseDoc]));
+    return cultures.map((culture) => ({
+      id: culture._id.toString(),
+      caseId: culture.caseId.toString(),
+      accessionNumber: caseMap.get(culture.caseId.toString())?.accessionNumber ?? '—',
+      specimenType: culture.specimenType,
+      organismCode: culture.organismCode,
+      reportText: culture.reportText,
+      reportVersion: culture.reportVersion,
+      approvedAt: culture.approvedAt?.toISOString() ?? null,
+      approvedBy: culture.approvedByRole,
+    }));
+  }
+
+  async microReport(id: string, userId: string, email: string): Promise<Record<string, unknown>> {
+    const culture = await this.cultureModel.findById(id).exec();
+    if (!culture) throw new NotFoundException('Microbiology report not found.');
+    const caseDoc = await this.findOwnedCase(culture.caseId.toString(), userId, email);
+    if (culture.status !== 'REPORTED' || !culture.approvedAt)
+      throw new ForbiddenException('This microbiology report has not been approved and released yet.');
+    return {
+      id: culture._id.toString(),
+      caseId: culture.caseId.toString(),
+      accessionNumber: caseDoc.accessionNumber,
+      specimenType: culture.specimenType,
+      organismCode: culture.organismCode,
+      reportText: culture.reportText,
+      reportVersion: culture.reportVersion,
+      approvedAt: culture.approvedAt?.toISOString() ?? null,
+      approvedBy: culture.approvedByRole,
+    };
   }
 
   private async findOwnedCase(caseId: string, userId: string, email: string): Promise<CaseEntity> {

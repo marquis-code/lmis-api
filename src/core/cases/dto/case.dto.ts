@@ -78,6 +78,12 @@ export class SpecimenInputDto {
   @MaxLength(2_000)
   description?: string;
 
+  @ApiPropertyOptional({ example: 'Surgical Ward A' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  ward?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsISO8601()

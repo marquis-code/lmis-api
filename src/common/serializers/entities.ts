@@ -149,6 +149,7 @@ export function toSpecimen(specimen: SpecimenEntity): SpecimenDto {
     site: specimen.site,
     laterality: specimen.laterality,
     description: specimen.description,
+    ward: specimen.ward ?? null,
     collectedAt: toIso(specimen.collectedAt),
     receivedAt: toIso(specimen.receivedAt) ?? new Date().toISOString(),
     grossDescription: specimen.grossDescription,
