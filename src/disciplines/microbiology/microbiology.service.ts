@@ -420,17 +420,6 @@ export class MicrobiologyService {
       );
     const interpretation = this.interpret(parsed.data.value, breakpoint);
     const flags = new Set(culture.resistanceFlags);
-    if (interpretation === 'R' && antibiotic.code === 'OXA' && isolate.organismCode.includes('SA'))
-      flags.add('MRSA');
-    if (
-      interpretation === 'R' &&
-      ['CAZ', 'CRO', 'CTX'].includes(antibiotic.code) &&
-      ['EC', 'KP'].includes(isolate.organismCode)
-    )
-      flags.add('ESBL');
-    if (interpretation === 'R' && antibiotic.code === 'VAN') flags.add('VRE');
-    if (interpretation === 'R' && antibiotic.code === 'MEM' && isolate.organismCode.includes('KP'))
-      flags.add('CRE');
     const ruleFlags = await this.evaluateRuleFlags(isolate, antibiotic, interpretation);
     for (const flag of ruleFlags) {
       flags.add(flag);
