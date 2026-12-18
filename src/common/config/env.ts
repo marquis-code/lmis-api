@@ -78,6 +78,15 @@ const envSchema = z
     FLUTTERWAVE_SECRET_KEY: z.string().optional(),
     FLUTTERWAVE_WEBHOOK_HASH: z.string().optional(),
     DEFAULT_CURRENCY: z.string().length(3).default('NGN'),
+
+    // Speech-to-text (Deepgram)
+    DEEPGRAM_API_KEY: z.string().min(20).optional(),
+    DEEPGRAM_MODEL: z.string().min(2).max(40).default('nova-3'),
+    DEEPGRAM_LANGUAGE: z.string().min(2).max(10).default('en'),
+    SPEECH_KEYTERMS: z
+      .string()
+      .default('transrectal,prostate,prostatectomy,formalin,formalin-fixed,cassette,cassettes,margin,margins,carcinoma,dysplasia,hyperplasia,eosinophilic,histopathology,immunohistochemistry'),
+
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production') {

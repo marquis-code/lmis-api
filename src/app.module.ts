@@ -11,6 +11,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { HealthModule } from './common/health/health.module';
+import { SpeechModule } from './core/speech/speech.module';
 import {
   RequestContextMiddleware,
   TenantMiddleware,
@@ -171,6 +172,7 @@ import { WsiModule } from './extensions/wsi/wsi.module';
     NotificationsModule,
     PortalModule,
     HealthModule,
+    SpeechModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

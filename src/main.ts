@@ -20,6 +20,7 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(Logger);
   app.useLogger(logger);
   app.useGlobalInterceptors(new LoggerErrorInterceptor());
+  app.useBodyParser('json', { limit: '25mb' });
 
   const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
   const port = Number(process.env.PORT ?? config.get<number>('API_PORT') ?? 4000);
