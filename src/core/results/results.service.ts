@@ -40,6 +40,7 @@ import {
   type ResultVersionEntity,
 } from './result.schema';
 import { calculateAnalytes } from './result-calculator';
+import { ChemistryInterferenceModelName } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 import { resolveCriticalCallbackAnalyte } from './critical-callback';
 import type { CriticalCallbackDto } from './dto/critical-callback.dto';
 
@@ -64,6 +65,8 @@ export class ResultsService {
     @InjectModel(CaseModelName) private readonly caseModel: Model<CaseEntity>,
     @InjectModel(PatientModelName) private readonly patientModel: Model<PatientEntity>,
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
+    @InjectModel(ChemistryInterferenceModelName)
+    private readonly interferenceModel: Model<any>,
     private readonly catalog: CatalogService,
     private readonly rules: RulesService,
     private readonly testRequests: TestRequestsService,
@@ -190,6 +193,7 @@ export class ResultsService {
       result.values = values;
       result.comment = input.comment ?? null;
       result.critical = values.some((value) => value.critical);
+      const blockedByInterference = await this.isBlockedByInterference(result.caseId, result.testCode);
       result.currentVersion += 1;
       result.status = this.complete(definition, values) ? 'RESULTED' : 'DRAFT';
       await result.save({ session });
@@ -214,6 +218,7 @@ export class ResultsService {
         for (const action of match.actions) {
           if (
             action.type === 'AUTO_VERIFY' &&
+            !blockedByInterference &&
             this.complete(definition, values) &&
             !result.critical
           ) {
@@ -768,6 +773,17 @@ export class ResultsService {
       createdBy: createdBy ? toUserSummary(createdBy) : null,
       createdAt: version.createdAt.toISOString(),
     };
+  }
+
+  private async isBlockedByInterference(
+    caseId: Types.ObjectId,
+    testCode: string,
+  ): Promise<boolean> {
+    const interference = await this.interferenceModel
+      .findOne({ caseId, blockedTestCodes: testCode.toUpperCase() })
+      .sort({ observedAt: -1 })
+      .exec();
+    return Boolean(interference);
   }
 
   private assertAccess(user: AuthenticatedUser, discipline: Discipline): void {

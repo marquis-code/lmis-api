@@ -10,6 +10,7 @@ import { RulesModule } from '../rules/rules.module';
 import { TestRequestsModule } from '../test-requests/test-requests.module';
 import { TestRequestModelName, TestRequestSchema } from '../test-requests/test-request.schema';
 import { UserModelName, UserSchema } from '../users/user.schema';
+import { ChemistryInterferenceModelName, ChemistryInterferenceSchema } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 import { ResultsController } from './results.controller';
 import { ResultsService } from './results.service';
 import { ResultPdfService } from './result-pdf.service';
@@ -33,6 +34,7 @@ import {
       { name: LabModelName, schema: LabSchema },
       { name: PatientModelName, schema: PatientSchema },
       { name: UserModelName, schema: UserSchema },
+      { name: ChemistryInterferenceModelName, schema: ChemistryInterferenceSchema },
     ]),
     CatalogModule,
     RulesModule,

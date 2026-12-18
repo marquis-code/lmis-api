@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { HealthModule } from './common/health/health.module';
 import { SpeechModule } from './core/speech/speech.module';
+import { ChemistryPhase3Module } from './disciplines/chemistry/phase3/chemistry-phase3.module';
 import {
   RequestContextMiddleware,
   TenantMiddleware,
@@ -175,6 +176,7 @@ import { WsiModule } from './extensions/wsi/wsi.module';
     PortalModule,
     HealthModule,
     SpeechModule,
+    ChemistryPhase3Module,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
