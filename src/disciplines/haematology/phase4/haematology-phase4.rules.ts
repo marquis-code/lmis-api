@@ -73,3 +73,38 @@ export function issueBlockReason(input: {
   }
   return null;
 }
+
+export interface DonorEligibilityInput {
+  sex?: string | null;
+  age?: number | null;
+  weightKg?: number | null;
+  haemoglobin?: number | null;
+  lastDonationAt?: Date | string | null;
+  deferrals?: Array<{ fromAt?: Date | string | null; toAt?: Date | string | null; permanent?: boolean }>;
+  now: Date;
+  minAge: number;
+  maxAge: number;
+  minWeightKg: number;
+  minHb: number;
+  maleIntervalWeeks: number;
+  femaleIntervalWeeks: number;
+}
+
+export function donorEligibility(input: DonorEligibilityInput): string | null {
+  if (input.age === null || input.age === undefined || input.age < input.minAge) return 'Donor is below the minimum age.';
+  if (input.age > input.maxAge) return 'Donor is above the maximum age.';
+  if (input.weightKg !== null && input.weightKg !== undefined && input.weightKg < input.minWeightKg) return 'Donor is below the minimum weight.';
+  if (input.haemoglobin !== null && input.haemoglobin !== undefined && input.haemoglobin < input.minHb) return 'Donor haemoglobin is below the minimum.';
+  for (const deferral of input.deferrals ?? []) {
+    const from = deferral.fromAt ? new Date(deferral.fromAt) : null;
+    const to = deferral.toAt ? new Date(deferral.toAt) : null;
+    if (from && from > input.now) continue;
+    if (deferral.permanent || !to || to >= input.now) return 'Donor is currently deferred.';
+  }
+  if (input.lastDonationAt) {
+    const weeks = input.sex === 'FEMALE' ? input.femaleIntervalWeeks : input.maleIntervalWeeks;
+    const earliest = new Date(new Date(input.lastDonationAt).getTime() + weeks * 7 * 86_400_000);
+    if (earliest > input.now) return `Donation interval not met (${weeks} weeks).`;
+  }
+  return null;
+}

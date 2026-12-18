@@ -2,8 +2,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user';
-import { issueBlockReason, isAboCompatible } from './haematology-phase4.rules';
+import { donorEligibility, issueBlockReason, isAboCompatible } from './haematology-phase4.rules';
 import { bb } from './haematology-phase4.schema';
+import { PatientModelName } from '../../../core/patients/patient.schema';
 
 @Injectable()
 export class BloodBankService {
@@ -24,6 +25,7 @@ export class BloodBankService {
     @InjectModel(bb.reaction.name) private readonly reactionModel: Model<any>,
     @InjectModel(bb.policy.name) private readonly policyModel: Model<any>,
     @InjectModel(bb.competency.name) private readonly competencyModel: Model<any>,
+    @InjectModel(PatientModelName) private readonly patientModel: Model<any>,
   ) {}
 
   async donors() { return this.donorModel.find({}).sort({ donorCode: 1 }).exec(); }
@@ -39,7 +41,33 @@ export class BloodBankService {
   async donations() { return this.donationModel.find({}).sort({ donatedAt: -1 }).limit(200).exec(); }
   async createDonation(body: Record<string, unknown>, userId: string | null) {
     if (!body.donorId || !body.donationCode) throw new BadRequestException('donorId and donationCode are required.');
-    return this.donationModel.create({ donorId: this.oid(String(body.donorId)), donationCode: body.donationCode, donatedAt: body.donatedAt ? new Date(String(body.donatedAt)) : new Date(), donationType: body.donationType ?? 'WHOLE_BLOOD', wholeBloodVolumeMl: body.wholeBloodVolumeMl ?? null, predonationChecks: body.predonationChecks ?? null, staffId: userId ? new Types.ObjectId(userId) : null, status: body.status ?? 'COLLECTED', notes: body.notes ?? null });
+    const donor = await this.donorModel.findById(this.oid(String(body.donorId))).exec();
+    if (!donor) throw new NotFoundException('Donor not found.');
+    if (donor.status !== 'ACTIVE') throw new ConflictException('Donor is not active.');
+    const policy = (await this.policyModel.findOne({ status: 'ACTIVE' }).sort({ version: -1 }).exec()) ?? {};
+    const checks = (body.predonationChecks ?? {}) as Record<string, unknown>;
+    const age = (checks.age as number | undefined) ?? (donor.dateOfBirth ? Math.floor((Date.now() - new Date(donor.dateOfBirth).getTime()) / (365.25 * 86_400_000)) : null);
+    const deferrals = await this.deferralModel.find({ donorId: donor._id }).exec();
+    const block = donorEligibility({
+      sex: donor.sex ?? null,
+      age,
+      weightKg: checks.weightKg as number | undefined,
+      haemoglobin: checks.haemoglobin as number | undefined,
+      lastDonationAt: donor.lastDonationAt,
+      deferrals: deferrals.map((row: any) => ({ fromAt: row.fromAt, toAt: row.toAt, permanent: row.permanent })),
+      now: new Date(),
+      minAge: policy.donorMinimumAge ?? 18,
+      maxAge: policy.donorMaximumAge ?? 65,
+      minWeightKg: policy.donorMinimumWeightKg ?? 45,
+      minHb: policy.donorMinimumHb ?? 12.5,
+      maleIntervalWeeks: policy.donorIntervalMaleWeeks ?? 12,
+      femaleIntervalWeeks: policy.donorIntervalFemaleWeeks ?? 16,
+    });
+    if (block) throw new ConflictException(block);
+    const donation = await this.donationModel.create({ donorId: donor._id, donationCode: body.donationCode, donatedAt: body.donatedAt ? new Date(String(body.donatedAt)) : new Date(), donationType: body.donationType ?? 'WHOLE_BLOOD', wholeBloodVolumeMl: body.wholeBloodVolumeMl ?? null, predonationChecks: body.predonationChecks ?? null, staffId: userId ? new Types.ObjectId(userId) : null, status: body.status ?? 'COLLECTED', notes: body.notes ?? null });
+    donor.lastDonationAt = donation.donatedAt;
+    await donor.save();
+    return donation;
   }
   async screenings(donationId: string) { return this.screeningModel.find({ donationId: this.oid(donationId) }).exec(); }
   async createScreening(donationId: string, body: Record<string, unknown>, userId: string | null) {
@@ -120,6 +148,13 @@ export class BloodBankService {
     const antibody = await this.antibodyModel.findOne({ requestId: request._id }).sort({ performedAt: -1 }).exec();
     const crossmatch = await this.crossmatchModel.findOne({ requestId: request._id, unitId: unit._id }).sort({ performedAt: -1 }).exec();
     const emergency = body.issueType === 'EMERGENCY';
+    if (emergency) {
+      const patient = await this.patientModel.findById(request.patientId).exec();
+      const patientAge = patient?.dateOfBirth ? Math.floor((Date.now() - new Date(patient.dateOfBirth).getTime()) / (365.25 * 86_400_000)) : patient?.age;
+      if (patient?.sex === 'FEMALE' && (patientAge === null || patientAge === undefined || patientAge < 50) && unit.rhd !== 'NEGATIVE') {
+        throw new ConflictException('Emergency release for a female of childbearing potential must use Rh-negative group O red cells.');
+      }
+    }
     const competency = await this.competencyModel.findOne({ userId: new Types.ObjectId(user.id), status: 'ACTIVE', $or: [{ validUntil: null }, { validUntil: { $gte: new Date() } }] }).exec();
     if (!competency) throw new ConflictException('A valid blood-bank competency is required to issue blood products.');
     const emergencyData = body.emergencyRelease as { reasonCode?: string; authorizedBy?: string; physicianStatement?: string } | undefined;
@@ -160,6 +195,9 @@ export class BloodBankService {
     return this.competencyModel.create({ ...body, userId: this.oid(String(body.userId)), assessedBy: userId ? new Types.ObjectId(userId) : null, status: 'ACTIVE' });
   }
   async policies() { return this.policyModel.find({}).sort({ version: -1 }).limit(100).exec(); }
+  async approvePolicy(id: string, userId: string | null) {
+    return this.policyModel.findByIdAndUpdate(this.oid(id), { status: 'ACTIVE', approvedBy: userId ? new Types.ObjectId(userId) : null, approvedAt: new Date() }, { new: true }).exec();
+  }
   async createPolicy(body: Record<string, unknown>, userId: string | null) {
     const version = (await this.policyModel.countDocuments({})) + 1;
     return this.policyModel.create({ ...body, version, status: 'DRAFT', approvedBy: userId ? new Types.ObjectId(userId) : null, approvedAt: userId ? new Date() : null });

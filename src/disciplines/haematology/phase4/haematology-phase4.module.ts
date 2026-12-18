@@ -4,14 +4,18 @@ import { BloodBankController, HaematologyPhase4Controller } from './haematology-
 import { HaematologyPhase4Service } from './haematology-phase4.service';
 import { BloodBankService } from './blood-bank.service';
 import { hm, bb } from './haematology-phase4.schema';
+import { PatientModelName, PatientSchema } from '../../../core/patients/patient.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature(
-      [...Object.values(hm), ...Object.values(bb)].map((entry) => ({
-        name: entry.name,
-        schema: entry.schema,
-      })),
+      [
+        ...[...Object.values(hm), ...Object.values(bb)].map((entry) => ({
+          name: entry.name,
+          schema: entry.schema,
+        })),
+        { name: PatientModelName, schema: PatientSchema },
+      ],
     ),
   ],
   controllers: [HaematologyPhase4Controller, BloodBankController],

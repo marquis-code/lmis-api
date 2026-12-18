@@ -79,6 +79,7 @@ export class BloodBankController {
   @Post('transfusions/:id/reaction') @Roles(...CLINICAL) reaction(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.createReaction(id, body, user.id); }
   @Get('policies') @Roles(...CLINICAL) policies() { return this.bloodBank.policies(); }
   @Post('policies') @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST') policy(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.createPolicy(body, user.id); }
+  @Post('policies/:id/approve') @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST') approvePolicy(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.approvePolicy(id, user.id); }
   @Get('traceability/unit/:unitId') @Roles(...CLINICAL) trace(@Param('unitId') unitId: string) { return this.bloodBank.traceability(unitId); }
   @Get('competencies') @Roles(...CLINICAL) competencies() { return this.bloodBank.competencies(); }
   @Post('competencies') @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST') createCompetency(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.createCompetency(body, user.id); }

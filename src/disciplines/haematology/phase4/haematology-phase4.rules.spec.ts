@@ -1,4 +1,4 @@
-import { calculateInr, deltaStatus, isAboCompatible, issueBlockReason, selectRange } from './haematology-phase4.rules';
+import { calculateInr, deltaStatus, donorEligibility, isAboCompatible, issueBlockReason, selectRange } from './haematology-phase4.rules';
 
 describe('haematology Phase 4 rules', () => {
   it('selects age, sex and pregnancy bands', () => {
@@ -24,6 +24,14 @@ describe('haematology Phase 4 rules', () => {
     expect(isAboCompatible('O', 'A')).toBe(false);
     expect(isAboCompatible('A', 'O')).toBe(true);
     expect(isAboCompatible('AB', 'A')).toBe(true);
+  });
+
+  it('enforces donor age, haemoglobin, deferral and donation interval rules', () => {
+    const base = { sex: 'MALE', age: 30, weightKg: 65, haemoglobin: 14, now: new Date('2026-06-01'), minAge: 18, maxAge: 65, minWeightKg: 45, minHb: 12.5, maleIntervalWeeks: 12, femaleIntervalWeeks: 16 };
+    expect(donorEligibility(base)).toBeNull();
+    expect(donorEligibility({ ...base, haemoglobin: 10 })).toContain('haemoglobin');
+    expect(donorEligibility({ ...base, lastDonationAt: new Date('2026-05-01') })).toContain('interval');
+    expect(donorEligibility({ ...base, deferrals: [{ permanent: true }] })).toContain('deferred');
   });
 
   it('blocks issue for expired, incompatible or unconfirmed units', () => {
