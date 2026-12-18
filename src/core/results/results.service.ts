@@ -40,6 +40,7 @@ import {
   type ResultVersionEntity,
 } from './result.schema';
 import { calculateAnalytes } from './result-calculator';
+import { resolveCriticalCallbackAnalyte } from './critical-callback';
 import type { CriticalCallbackDto } from './dto/critical-callback.dto';
 
 const RESULT_STATUS_TO_REQUEST = {
@@ -366,18 +367,7 @@ export class ResultsService {
   async addCriticalCallback(id: string, dto: CriticalCallbackDto, actor: AuthenticatedUser) {
     const result = await this.resultModel.findById(id).exec();
     if (!result) throw new NotFoundException('Result not found.');
-    if (!result.critical) throw new BadRequestException('This result has no critical value.');
-    const criticalValues = result.values.filter((value) => value.critical);
-    const analyteKey = dto.analyteKey?.trim() || (criticalValues.length === 1 ? criticalValues[0].analyteKey : null);
-    if (criticalValues.length > 1 && !analyteKey) {
-      throw new BadRequestException('Specify which critical analyte this call-back concerns.');
-    }
-    const matched = analyteKey
-      ? result.values.find((value) => value.analyteKey === analyteKey)
-      : criticalValues[0];
-    if (analyteKey && (!matched || !matched.critical)) {
-      throw new BadRequestException('The selected analyte is not a critical value on this result.');
-    }
+    const { matched } = resolveCriticalCallbackAnalyte(result.values, dto.analyteKey);
     const callBack = await this.criticalCallbackModel.create({
       resultSetId: result._id,
       caseId: result.caseId,
