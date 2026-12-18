@@ -31,6 +31,12 @@ export class RulesController {
     return this.rules.update(id, body, currentActor());
   }
 
+  @Get(':id/versions')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
+  versions(@Param('id') id: string) {
+    return this.rules.versions(id);
+  }
+
   @Get('executions')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
   executions(@Query('resultSetId') resultSetId?: string) {

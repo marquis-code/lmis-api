@@ -889,6 +889,7 @@ export interface LabRule {
   trigger: RuleTrigger;
   priority: number;
   active: boolean;
+  version?: number;
   conditions: RuleCondition;
   actions: RuleActionConfig[];
   createdAt: string;

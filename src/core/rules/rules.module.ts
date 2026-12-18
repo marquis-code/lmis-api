@@ -8,6 +8,8 @@ import {
   RuleExecutionSchema,
   RuleModelName,
   RuleSchema,
+  RuleVersionModelName,
+  RuleVersionSchema,
 } from './rule.schema';
 
 @Module({
@@ -15,6 +17,7 @@ import {
     MongooseModule.forFeature([
       { name: RuleModelName, schema: RuleSchema },
       { name: RuleExecutionModelName, schema: RuleExecutionSchema },
+      { name: RuleVersionModelName, schema: RuleVersionSchema },
     ]),
     AuditModule,
   ],

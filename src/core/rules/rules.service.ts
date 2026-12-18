@@ -14,8 +14,10 @@ import { AuditService } from '../audit/audit.service';
 import {
   RuleExecutionModelName,
   RuleModelName,
+  RuleVersionModelName,
   type RuleEntity,
   type RuleExecutionEntity,
+  type RuleVersionEntity,
 } from './rule.schema';
 import { evaluateCondition } from './rule-evaluator';
 
@@ -42,6 +44,8 @@ export class RulesService {
     @InjectModel(RuleModelName) private readonly model: Model<RuleEntity>,
     @InjectModel(RuleExecutionModelName)
     private readonly executionModel: Model<RuleExecutionEntity>,
+    @InjectModel(RuleVersionModelName)
+    private readonly versionModel: Model<RuleVersionEntity>,
     private readonly audit: AuditService,
   ) {}
 
@@ -65,6 +69,15 @@ export class RulesService {
       code: parsed.data.code.toUpperCase(),
       active: parsed.data.active ?? true,
       description: parsed.data.description ?? null,
+      version: 1,
+    });
+    await this.versionModel.create({
+      ruleId: rule._id,
+      code: rule.code,
+      version: rule.version,
+      action: 'CREATE',
+      snapshot: this.toRuleSnapshot(rule),
+      createdBy: actor.userId ? new Types.ObjectId(actor.userId) : null,
     });
     await this.audit.record({
       action: 'CREATE',
@@ -86,7 +99,16 @@ export class RulesService {
     const before = this.toRule(rule);
     Object.assign(rule, parsed.data);
     if (parsed.data.code) rule.code = parsed.data.code.toUpperCase();
+    rule.version = (rule.version ?? 1) + 1;
     await rule.save();
+    await this.versionModel.create({
+      ruleId: rule._id,
+      code: rule.code,
+      version: rule.version,
+      action: 'UPDATE',
+      snapshot: this.toRuleSnapshot(rule),
+      createdBy: actor.userId ? new Types.ObjectId(actor.userId) : null,
+    });
     await this.audit.record({
       action: 'UPDATE',
       entityType: 'Rule',
@@ -96,6 +118,25 @@ export class RulesService {
       metadata: { actor: actor.userName },
     });
     return this.toRule(rule);
+  }
+
+  async versions(id: string) {
+    const rule = await this.model.findById(id).exec();
+    if (!rule) throw new NotFoundException('Rule not found.');
+    const versions = await this.versionModel
+      .find({ ruleId: rule._id })
+      .sort({ version: -1 })
+      .exec();
+    return versions.map((version) => ({
+      id: version._id.toString(),
+      ruleId: version.ruleId.toString(),
+      code: version.code,
+      version: version.version,
+      action: version.action,
+      snapshot: version.snapshot,
+      createdBy: version.createdBy?.toString() ?? null,
+      createdAt: version.createdAt.toISOString(),
+    }));
   }
 
   async executions(resultSetId?: string) {
@@ -199,10 +240,27 @@ export class RulesService {
       trigger: rule.trigger,
       priority: rule.priority,
       active: rule.active,
+      version: rule.version ?? 1,
       conditions: rule.conditions,
       actions: rule.actions,
       createdAt: rule.createdAt.toISOString(),
       updatedAt: rule.updatedAt.toISOString(),
+    };
+  }
+
+  private toRuleSnapshot(rule: RuleEntity): Record<string, unknown> {
+    return {
+      code: rule.code,
+      name: rule.name,
+      description: rule.description,
+      discipline: rule.discipline,
+      testCodes: rule.testCodes,
+      trigger: rule.trigger,
+      priority: rule.priority,
+      active: rule.active,
+      version: rule.version ?? 1,
+      conditions: rule.conditions,
+      actions: rule.actions,
     };
   }
 
