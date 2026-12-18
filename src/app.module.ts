@@ -13,6 +13,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { HealthModule } from './common/health/health.module';
 import { SpeechModule } from './core/speech/speech.module';
 import { ChemistryPhase3Module } from './disciplines/chemistry/phase3/chemistry-phase3.module';
+import { HaematologyPhase4Module } from './disciplines/haematology/phase4/haematology-phase4.module';
 import {
   RequestContextMiddleware,
   TenantMiddleware,
@@ -177,6 +178,7 @@ import { WsiModule } from './extensions/wsi/wsi.module';
     HealthModule,
     SpeechModule,
     ChemistryPhase3Module,
+    HaematologyPhase4Module,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
