@@ -10,6 +10,7 @@ import helmet from 'helmet';
 import type { Connection } from 'mongoose';
 import { Logger, LoggerErrorInterceptor } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { attachSpeechStream } from './core/speech/speech-stream';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -141,6 +142,7 @@ async function bootstrap(): Promise<void> {
     logger.warn({ err: error }, 'Could not probe the MongoDB topology.');
   }
 
+  attachSpeechStream(app, config, prefix);
   await app.listen(port, '0.0.0.0');
   logger.log(
     `Laboratory LIMS API ready on http://localhost:${port}/${prefix} (${nodeEnv})` +
