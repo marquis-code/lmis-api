@@ -43,6 +43,24 @@ export class BloodBankService {
     await donor.save();
     return deferral;
   }
+  async expireDeferrals() {
+    const donors = await this.donorModel.find({ status: 'DEFERRED' }).exec();
+    let reactivated = 0;
+    for (const donor of donors) {
+      const deferrals = await this.deferralModel.find({ donorId: donor._id }).exec();
+      const stillDeferred = deferrals.some((row: any) => {
+        if (row.permanent) return true;
+        if (!row.toAt) return true;
+        return new Date(row.toAt).getTime() >= Date.now();
+      });
+      if (!stillDeferred) {
+        donor.status = 'ACTIVE';
+        await donor.save();
+        reactivated += 1;
+      }
+    }
+    return { reactivated };
+  }
   async donations() { return this.donationModel.find({}).sort({ donatedAt: -1 }).limit(200).exec(); }
   async createDonation(body: Record<string, unknown>, userId: string | null) {
     if (!body.donorId || !body.donationCode) throw new BadRequestException('donorId and donationCode are required.');

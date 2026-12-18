@@ -59,6 +59,7 @@ export class BloodBankController {
   @Post('donors') @Roles(...CLINICAL) createDonor(@Body() body: Record<string, unknown>) { return this.bloodBank.createDonor(body); }
   @Get('donors/:id/deferrals') @Roles(...CLINICAL) deferrals(@Param('id') id: string) { return this.bloodBank.deferrals(id); }
   @Post('donors/:id/deferrals') @Roles(...CLINICAL) defer(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.createDeferral(id, body, user.id); }
+  @Post('donors/expire-deferrals') @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST') expireDeferrals() { return this.bloodBank.expireDeferrals(); }
   @Get('donations') @Roles(...CLINICAL) donations() { return this.bloodBank.donations(); }
   @Post('donations') @Roles(...CLINICAL) createDonation(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.bloodBank.createDonation(body, user.id); }
   @Get('donations/:id/screenings') @Roles(...CLINICAL) screenings(@Param('id') id: string) { return this.bloodBank.screenings(id); }
