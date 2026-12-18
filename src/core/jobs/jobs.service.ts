@@ -10,6 +10,7 @@ import {
 import { InventoryService } from '../../extensions/inventory/inventory.service';
 import { TatCheckService } from './tat-check.service';
 import { TimedCollectionCheckService } from './timed-collection-check.service';
+import { BloodBankDeferralCheckService } from './blood-bank-deferral-check.service';
 import { ReportPortRegistry } from '../reports/report-ports';
 
 function redisConnection(url: string): ConnectionOptions {
@@ -51,6 +52,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     private readonly notifications: NotificationService,
     private readonly inventory: InventoryService,
     private readonly timedCollections: TimedCollectionCheckService,
+    private readonly bloodBankDeferrals: BloodBankDeferralCheckService,
   ) {
     this.enabled = config.get<boolean>('QUEUES_ENABLED') ?? true;
   }
@@ -108,6 +110,10 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
           const count = await this.timedCollections.runAllLabs();
           this.logger.log(`Timed-collection check completed; ${count} collections marked overdue.`);
         }
+        if (job.name === 'blood-bank-deferral-check') {
+          const count = await this.bloodBankDeferrals.runAllLabs();
+          this.logger.log(`Blood-bank deferral check completed; ${count} donors reactivated.`);
+        }
       },
       { connection, concurrency: 1 },
     );
@@ -129,6 +135,16 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       )
       .catch((error: unknown) => {
         this.logger.error({ err: error }, 'Could not register the recurring TAT check.');
+      });
+
+    void this.maintenanceQueue
+      .upsertJobScheduler(
+        'blood-bank-deferral-check-6h',
+        { every: 6 * 60 * 60 * 1_000 },
+        { name: 'blood-bank-deferral-check', data: {} },
+      )
+      .catch((error: unknown) => {
+        this.logger.error({ err: error }, 'Could not register the blood-bank deferral check.');
       });
 
     void this.maintenanceQueue

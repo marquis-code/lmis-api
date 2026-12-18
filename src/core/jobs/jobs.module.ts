@@ -9,6 +9,8 @@ import { JobsController } from './jobs.controller';
 import { JobsService } from './jobs.service';
 import { TatCheckService } from './tat-check.service';
 import { TimedCollectionCheckService } from './timed-collection-check.service';
+import { BloodBankDeferralCheckService } from './blood-bank-deferral-check.service';
+import { bb } from '../../disciplines/haematology/phase4/haematology-phase4.schema';
 import { TimedCollectionModelName, TimedCollectionSchema } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 
 @Module({
@@ -20,10 +22,12 @@ import { TimedCollectionModelName, TimedCollectionSchema } from '../../disciplin
       { name: CaseModelName, schema: CaseSchema },
       { name: NotificationModelName, schema: NotificationSchema },
       { name: TimedCollectionModelName, schema: TimedCollectionSchema },
+      { name: bb.donor.name, schema: bb.donor.schema },
+      { name: bb.deferral.name, schema: bb.deferral.schema },
     ]),
   ],
   controllers: [JobsController],
-  providers: [JobsService, TatCheckService, TimedCollectionCheckService],
+  providers: [JobsService, TatCheckService, TimedCollectionCheckService, BloodBankDeferralCheckService],
   exports: [JobsService, TatCheckService],
 })
 export class JobsModule {}
