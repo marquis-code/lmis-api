@@ -60,6 +60,12 @@ export class CatalogController {
     });
   }
 
+  @Get('tests/:id/versions')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST')
+  testVersions(@Param('id') id: string) {
+    return this.catalog.testVersions(id);
+  }
+
   @Post('tests')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN')
   createTest(@Body() body: unknown) {

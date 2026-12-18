@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import {
   panelSchema,
   testDefinitionSchema,
@@ -20,8 +20,10 @@ import { AuditService } from '../audit/audit.service';
 import {
   PanelModelName,
   TestDefinitionModelName,
+  TestDefinitionVersionModelName,
   type PanelEntity,
   type TestDefinitionEntity,
+  type TestDefinitionVersionEntity,
 } from './test-definition.schema';
 
 @Injectable()
@@ -30,6 +32,8 @@ export class CatalogService {
     @InjectModel(TestDefinitionModelName)
     private readonly testModel: Model<TestDefinitionEntity>,
     @InjectModel(PanelModelName) private readonly panelModel: Model<PanelEntity>,
+    @InjectModel(TestDefinitionVersionModelName)
+    private readonly testVersionModel: Model<TestDefinitionVersionEntity>,
     private readonly audit: AuditService,
   ) {}
 
@@ -106,7 +110,17 @@ export class CatalogService {
       code: parsed.data.code.toUpperCase(),
       method: parsed.data.method ?? null,
       active: parsed.data.active ?? true,
+      version: 1,
       analytes: this.normalizeAnalytes(parsed.data.analytes),
+    });
+    await this.testVersionModel.create({
+      testId: test._id,
+      discipline: test.discipline,
+      code: test.code,
+      version: 1,
+      action: 'CREATE',
+      snapshot: this.toTestSnapshot(test),
+      createdBy: actor.userId ? new Types.ObjectId(actor.userId) : null,
     });
     await this.audit.record({
       action: 'CREATE',
@@ -133,7 +147,17 @@ export class CatalogService {
     if (parsed.data.method !== undefined) test.method = parsed.data.method ?? null;
     if (parsed.data.analytes) test.analytes = this.normalizeAnalytes(parsed.data.analytes);
     if (parsed.data.active !== undefined) test.active = parsed.data.active;
+    test.version = (test.version ?? 1) + 1;
     await test.save();
+    await this.testVersionModel.create({
+      testId: test._id,
+      discipline: test.discipline,
+      code: test.code,
+      version: test.version,
+      action: 'UPDATE',
+      snapshot: this.toTestSnapshot(test),
+      createdBy: actor.userId ? new Types.ObjectId(actor.userId) : null,
+    });
     await this.audit.record({
       action: 'UPDATE',
       entityType: 'TestDefinition',
@@ -143,6 +167,24 @@ export class CatalogService {
       metadata: { actor: actor.userName },
     });
     return this.toTest(test);
+  }
+
+  async testVersions(id: string) {
+    const test = await this.testModel.findById(id).exec();
+    if (!test) throw new NotFoundException('Test definition not found.');
+    const versions = await this.testVersionModel
+      .find({ testId: test._id })
+      .sort({ version: -1 })
+      .exec();
+    return versions.map((version) => ({
+      id: version._id.toString(),
+      testId: version.testId.toString(),
+      code: version.code,
+      version: version.version,
+      action: version.action,
+      snapshot: version.snapshot,
+      createdAt: version.createdAt.toISOString(),
+    }));
   }
 
   async createPanel(body: unknown, actor: Actor): Promise<Panel> {
@@ -195,8 +237,21 @@ export class CatalogService {
       method: test.method,
       analytes: test.analytes,
       active: test.active,
+      version: test.version ?? 1,
       createdAt: test.createdAt.toISOString(),
       updatedAt: test.updatedAt.toISOString(),
+    };
+  }
+
+  private toTestSnapshot(test: TestDefinitionEntity): Record<string, unknown> {
+    return {
+      discipline: test.discipline,
+      code: test.code,
+      name: test.name,
+      specimenType: test.specimenType,
+      method: test.method,
+      analytes: test.analytes,
+      active: test.active,
     };
   }
 

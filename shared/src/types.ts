@@ -804,6 +804,7 @@ export interface TestDefinition {
   method: string | null;
   analytes: AnalyteDefinition[];
   active: boolean;
+  version?: number;
   createdAt: string;
   updatedAt: string;
 }

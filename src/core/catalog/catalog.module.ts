@@ -8,6 +8,8 @@ import {
   PanelSchema,
   TestDefinitionModelName,
   TestDefinitionSchema,
+  TestDefinitionVersionModelName,
+  TestDefinitionVersionSchema,
 } from './test-definition.schema';
 
 @Module({
@@ -15,6 +17,7 @@ import {
     MongooseModule.forFeature([
       { name: TestDefinitionModelName, schema: TestDefinitionSchema },
       { name: PanelModelName, schema: PanelSchema },
+      { name: TestDefinitionVersionModelName, schema: TestDefinitionVersionSchema },
     ]),
     AuditModule,
   ],
