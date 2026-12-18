@@ -148,7 +148,7 @@ export class BloodBankService {
   async requests() { return this.requestModel.find({}).sort({ requestedAt: -1 }).limit(200).exec(); }
   async createRequest(body: Record<string, unknown>) {
     if (!body.patientId || !body.component) throw new BadRequestException('patientId and component are required.');
-    return this.requestModel.create({ caseId: body.caseId ? this.oid(String(body.caseId)) : null, patientId: this.oid(String(body.patientId)), component: body.component, unitsRequested: body.unitsRequested ?? 1, urgency: body.urgency ?? 'ROUTINE', indication: body.indication ?? null, requestingClinicianId: body.requestingClinicianId ? this.oid(String(body.requestingClinicianId)) : null, requiredBy: body.requiredBy ? new Date(String(body.requiredBy)) : null, notes: body.notes ?? null });
+    return this.requestModel.create({ caseId: body.caseId ? this.oid(String(body.caseId)) : null, patientId: this.oid(String(body.patientId)), component: body.component, unitsRequested: body.unitsRequested ?? 1, urgency: body.urgency ?? 'ROUTINE', irradiatedRequired: Boolean(body.irradiatedRequired), cmvSafeRequired: Boolean(body.cmvSafeRequired), indication: body.indication ?? null, requestingClinicianId: body.requestingClinicianId ? this.oid(String(body.requestingClinicianId)) : null, requiredBy: body.requiredBy ? new Date(String(body.requiredBy)) : null, notes: body.notes ?? null });
   }
   async createTypeDetermination(requestId: string, body: Record<string, unknown>, userId: string | null) {
     const request = await this.requestModel.findById(this.oid(requestId)).exec();
@@ -199,6 +199,8 @@ export class BloodBankService {
       if (!emergencyData?.reasonCode || !emergencyData?.physicianStatement) throw new ConflictException('Emergency release requires a reason code and physician statement.');
       if (unit.abo !== 'O') throw new ConflictException('Emergency release must use group O red cells.');
     }
+    if (request.irradiatedRequired && !unit.irradiated) throw new ConflictException('This request requires an irradiated component.');
+    if (request.cmvSafeRequired && !unit.cmvSafe) throw new ConflictException('This request requires a CMV-safe component.');
     const block = issueBlockReason({ unitStatus: unit.status, effectiveExpiryAt: unit.effectiveExpiryAt, now: new Date(), crossmatchResult: crossmatch?.result ?? null, crossmatchValidUntil: crossmatch?.validUntil ?? null, antibodyScreenPositive: antibody?.result === 'POSITIVE', crossmatchMethod: crossmatch?.method ?? null, aboCompatible: isAboCompatible(latestType.forwardAbo, unit.abo), twoPersonConfirmed: Boolean(body.secondCheckBy && body.patientIdConfirmed && body.unitNumberConfirmed && body.groupConfirmed && body.expiryConfirmed && body.crossmatchConfirmed), emergencyRelease: emergency });
     if (block) throw new ConflictException(block);
     if (!emergency) {
