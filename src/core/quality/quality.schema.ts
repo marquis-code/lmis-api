@@ -15,6 +15,8 @@ import { baseSchemaOptions } from '../../common/database/schema-options';
 import { tenantPlugin } from '../../common/database/tenant.plugin';
 
 export const EquipmentModelName = 'Equipment';
+export const CalibrationRecordModelName = 'CalibrationRecord';
+export const MaintenanceLogModelName = 'MaintenanceLog';
 export const TemperatureLogModelName = 'TemperatureLog';
 export const NonConformanceModelName = 'NonConformance';
 export const CapaActionModelName = 'CapaAction';
@@ -51,6 +53,68 @@ export const EquipmentSchema = new Schema<EquipmentEntity>(
 );
 EquipmentSchema.plugin(tenantPlugin);
 EquipmentSchema.index({ labId: 1, code: 1 }, { unique: true });
+
+export interface CalibrationRecordEntity {
+  _id: Types.ObjectId;
+  labId: Types.ObjectId;
+  equipmentId: Types.ObjectId;
+  performedAt: Date;
+  dueAt: Date | null;
+  result: 'PASS' | 'FAIL' | 'ADJUSTED';
+  standard: string | null;
+  lot: string | null;
+  notes: string | null;
+  performedBy: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export const CalibrationRecordSchema = new Schema<CalibrationRecordEntity>(
+  {
+    equipmentId: { type: Schema.Types.ObjectId, ref: EquipmentModelName, required: true },
+    performedAt: { type: Date, required: true },
+    dueAt: { type: Date, default: null },
+    result: { type: String, enum: ['PASS', 'FAIL', 'ADJUSTED'], required: true },
+    standard: { type: String, default: null, maxlength: 120 },
+    lot: { type: String, default: null, maxlength: 120 },
+    notes: { type: String, default: null, maxlength: 1_000 },
+    performedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  baseSchemaOptions('calibration_records'),
+);
+CalibrationRecordSchema.plugin(tenantPlugin);
+CalibrationRecordSchema.index({ labId: 1, equipmentId: 1, performedAt: -1 });
+
+export interface MaintenanceLogEntity {
+  _id: Types.ObjectId;
+  labId: Types.ObjectId;
+  equipmentId: Types.ObjectId;
+  type: 'PREVENTIVE' | 'CORRECTIVE' | 'CALIBRATION';
+  startedAt: Date;
+  completedAt: Date | null;
+  description: string;
+  performedBy: string | null;
+  costMinor: number | null;
+  downtimeMinutes: number | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export const MaintenanceLogSchema = new Schema<MaintenanceLogEntity>(
+  {
+    equipmentId: { type: Schema.Types.ObjectId, ref: EquipmentModelName, required: true },
+    type: { type: String, enum: ['PREVENTIVE', 'CORRECTIVE', 'CALIBRATION'], default: 'PREVENTIVE' },
+    startedAt: { type: Date, required: true },
+    completedAt: { type: Date, default: null },
+    description: { type: String, required: true, maxlength: 2_000 },
+    performedBy: { type: String, default: null, maxlength: 160 },
+    costMinor: { type: Number, default: null, min: 0 },
+    downtimeMinutes: { type: Number, default: null, min: 0 },
+    notes: { type: String, default: null, maxlength: 1_000 },
+  },
+  baseSchemaOptions('maintenance_logs'),
+);
+MaintenanceLogSchema.plugin(tenantPlugin);
+MaintenanceLogSchema.index({ labId: 1, equipmentId: 1, startedAt: -1 });
 
 export interface TemperatureLogEntity {
   _id: Types.ObjectId;

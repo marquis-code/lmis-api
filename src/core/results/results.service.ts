@@ -32,12 +32,15 @@ import { TestRequestModelName, type TestRequestEntity } from '../test-requests/t
 import { UserModelName, type UserEntity } from '../users/user.schema';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user';
 import {
+  CriticalCallbackModelName,
   ResultSetModelName,
   ResultVersionModelName,
+  type CriticalCallbackEntity,
   type ResultSetEntity,
   type ResultVersionEntity,
 } from './result.schema';
 import { calculateAnalytes } from './result-calculator';
+import type { CriticalCallbackDto } from './dto/critical-callback.dto';
 
 const RESULT_STATUS_TO_REQUEST = {
   DRAFT: 'IN_PROGRESS',
@@ -54,6 +57,8 @@ export class ResultsService {
     @InjectModel(ResultSetModelName) private readonly resultModel: Model<ResultSetEntity>,
     @InjectModel(ResultVersionModelName)
     private readonly versionModel: Model<ResultVersionEntity>,
+    @InjectModel(CriticalCallbackModelName)
+    private readonly criticalCallbackModel: Model<CriticalCallbackEntity>,
     @InjectModel(TestRequestModelName) private readonly requestModel: Model<TestRequestEntity>,
     @InjectModel(CaseModelName) private readonly caseModel: Model<CaseEntity>,
     @InjectModel(PatientModelName) private readonly patientModel: Model<PatientEntity>,
@@ -346,6 +351,85 @@ export class ResultsService {
     result.criticalAckNote = note;
     await result.save();
     return this.getById(id);
+  }
+
+  async criticalCallbacks(id: string) {
+    const result = await this.resultModel.findById(id).exec();
+    if (!result) throw new NotFoundException('Result not found.');
+    const callbacks = await this.criticalCallbackModel
+      .find({ resultSetId: result._id })
+      .sort({ calledAt: -1 })
+      .exec();
+    return callbacks.map((callback) => this.toCriticalCallback(callback));
+  }
+
+  async addCriticalCallback(id: string, dto: CriticalCallbackDto, actor: AuthenticatedUser) {
+    const result = await this.resultModel.findById(id).exec();
+    if (!result) throw new NotFoundException('Result not found.');
+    if (!result.critical) throw new BadRequestException('This result has no critical value.');
+    const criticalValues = result.values.filter((value) => value.critical);
+    const analyteKey = dto.analyteKey?.trim() || (criticalValues.length === 1 ? criticalValues[0].analyteKey : null);
+    if (criticalValues.length > 1 && !analyteKey) {
+      throw new BadRequestException('Specify which critical analyte this call-back concerns.');
+    }
+    const matched = analyteKey
+      ? result.values.find((value) => value.analyteKey === analyteKey)
+      : criticalValues[0];
+    if (analyteKey && (!matched || !matched.critical)) {
+      throw new BadRequestException('The selected analyte is not a critical value on this result.');
+    }
+    const callBack = await this.criticalCallbackModel.create({
+      resultSetId: result._id,
+      caseId: result.caseId,
+      patientId: result.patientId,
+      testRequestId: result.testRequestId,
+      analyteKey: matched?.analyteKey ?? null,
+      valueSnapshot: matched?.value ?? null,
+      unit: matched?.unit ?? null,
+      calledBy: new Types.ObjectId(actor.id),
+      calledAt: new Date(),
+      contactedName: dto.contactedName.trim(),
+      contactedRole: dto.contactedRole?.trim() || null,
+      contactedPhone: dto.contactedPhone?.trim() || null,
+      outcome: dto.outcome,
+      confirmedByName: dto.confirmedByName?.trim() || null,
+      confirmedAt: dto.confirmedAt ? new Date(dto.confirmedAt) : null,
+      note: dto.note?.trim() || null,
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entityType: 'CriticalCallback',
+      entityId: callBack._id.toString(),
+      caseId: result.caseId.toString(),
+      after: {
+        resultSetId: result._id.toString(),
+        analyteKey: callBack.analyteKey,
+        outcome: callBack.outcome,
+        contactedName: callBack.contactedName,
+        confirmedByName: callBack.confirmedByName,
+      },
+      metadata: { actor: actor.email },
+    });
+    return this.toCriticalCallback(callBack);
+  }
+
+  private toCriticalCallback(callback: CriticalCallbackEntity) {
+    return {
+      id: callback._id.toString(),
+      resultSetId: callback.resultSetId.toString(),
+      analyteKey: callback.analyteKey,
+      value: callback.valueSnapshot,
+      unit: callback.unit,
+      calledById: callback.calledBy?.toString() ?? null,
+      calledAt: callback.calledAt.toISOString(),
+      contactedName: callback.contactedName,
+      contactedRole: callback.contactedRole,
+      contactedPhone: callback.contactedPhone,
+      outcome: callback.outcome,
+      confirmedByName: callback.confirmedByName,
+      confirmedAt: callback.confirmedAt?.toISOString() ?? null,
+      note: callback.note,
+    };
   }
 
   async versions(id: string): Promise<ResultVersion[]> {

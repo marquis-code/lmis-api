@@ -27,6 +27,26 @@ export const temperatureLogSchema = z.object({
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
+export const calibrationRecordSchema = z.object({
+  performedAt: z.string().min(1),
+  dueAt: z.string().optional(),
+  result: z.enum(['PASS', 'FAIL', 'ADJUSTED']),
+  standard: z.string().trim().max(120).nullable().optional(),
+  lot: z.string().trim().max(120).nullable().optional(),
+  notes: z.string().trim().max(1_000).nullable().optional(),
+});
+
+export const maintenanceLogSchema = z.object({
+  type: z.enum(['PREVENTIVE', 'CORRECTIVE', 'CALIBRATION']).default('PREVENTIVE'),
+  startedAt: z.string().min(1),
+  completedAt: z.string().optional(),
+  description: z.string().trim().min(3).max(2_000),
+  performedBy: z.string().trim().max(160).nullable().optional(),
+  costMinor: z.number().int().min(0).nullable().optional(),
+  downtimeMinutes: z.number().int().min(0).nullable().optional(),
+  notes: z.string().trim().max(1_000).nullable().optional(),
+});
+
 export const nonConformanceSchema = z.object({
   title: z.string().trim().min(3).max(200),
   description: z.string().trim().min(5).max(3_000),

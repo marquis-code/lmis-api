@@ -8,7 +8,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
   capaSchema,
+  calibrationRecordSchema,
   equipmentSchema,
+  maintenanceLogSchema,
   nonConformanceSchema,
   nonConformanceUpdateSchema,
   sendOutSchema,
@@ -28,13 +30,17 @@ import { TestRequestsService } from '../test-requests/test-requests.service';
 import { TestRequestModelName, type TestRequestEntity } from '../test-requests/test-request.schema';
 import { UserModelName, type UserEntity } from '../users/user.schema';
 import {
+  CalibrationRecordModelName,
   CapaActionModelName,
   EquipmentModelName,
+  MaintenanceLogModelName,
   NonConformanceModelName,
   SendOutModelName,
   TemperatureLogModelName,
+  type CalibrationRecordEntity,
   type CapaActionEntity,
   type EquipmentEntity,
+  type MaintenanceLogEntity,
   type NonConformanceEntity,
   type SendOutEntity,
   type TemperatureLogEntity,
@@ -46,6 +52,10 @@ export class QualityService {
     @InjectModel(EquipmentModelName) private readonly equipmentModel: Model<EquipmentEntity>,
     @InjectModel(TemperatureLogModelName)
     private readonly temperatureModel: Model<TemperatureLogEntity>,
+    @InjectModel(CalibrationRecordModelName)
+    private readonly calibrationModel: Model<CalibrationRecordEntity>,
+    @InjectModel(MaintenanceLogModelName)
+    private readonly maintenanceModel: Model<MaintenanceLogEntity>,
     @InjectModel(NonConformanceModelName) private readonly ncModel: Model<NonConformanceEntity>,
     @InjectModel(CapaActionModelName) private readonly capaModel: Model<CapaActionEntity>,
     @InjectModel(SendOutModelName) private readonly sendOutModel: Model<SendOutEntity>,
@@ -87,6 +97,93 @@ export class QualityService {
       metadata: { actor: actor.userName },
     });
     return this.toEquipment(row);
+  }
+
+  async calibrations(equipmentId: string) {
+    const equipment = await this.equipmentModel.findById(equipmentId).exec();
+    if (!equipment) throw new NotFoundException('Equipment not found.');
+    const rows = await this.calibrationModel
+      .find({ equipmentId: equipment._id })
+      .sort({ performedAt: -1 })
+      .limit(100)
+      .exec();
+    return rows.map((row) => this.toCalibration(row));
+  }
+
+  async recordCalibration(equipmentId: string, body: unknown, actor: Actor) {
+    const parsed = calibrationRecordSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((issue) => issue.message).join(' '));
+    }
+    const equipment = await this.equipmentModel.findById(equipmentId).exec();
+    if (!equipment) throw new NotFoundException('Equipment not found.');
+    const performedAt = new Date(parsed.data.performedAt);
+    const dueAt = parsed.data.dueAt ? new Date(parsed.data.dueAt) : null;
+    const row = await this.calibrationModel.create({
+      equipmentId: equipment._id,
+      performedAt,
+      dueAt,
+      result: parsed.data.result,
+      standard: parsed.data.standard ?? null,
+      lot: parsed.data.lot ?? null,
+      notes: parsed.data.notes ?? null,
+      performedBy: actor.userId ? new Types.ObjectId(actor.userId) : null,
+    });
+    const before = {
+      lastCalibrationAt: equipment.lastCalibrationAt,
+      nextCalibrationAt: equipment.nextCalibrationAt,
+    };
+    equipment.lastCalibrationAt = performedAt;
+    if (dueAt) equipment.nextCalibrationAt = dueAt;
+    await equipment.save();
+    await this.audit.record({
+      action: 'CREATE',
+      entityType: 'CalibrationRecord',
+      entityId: row._id.toString(),
+      before,
+      after: { equipment: equipment.code, performedAt, dueAt, result: row.result },
+      metadata: { actor: actor.userName },
+    });
+    return this.toCalibration(row);
+  }
+
+  async maintenanceLogs(equipmentId: string) {
+    const equipment = await this.equipmentModel.findById(equipmentId).exec();
+    if (!equipment) throw new NotFoundException('Equipment not found.');
+    const rows = await this.maintenanceModel
+      .find({ equipmentId: equipment._id })
+      .sort({ startedAt: -1 })
+      .limit(100)
+      .exec();
+    return rows.map((row) => this.toMaintenance(row));
+  }
+
+  async recordMaintenance(equipmentId: string, body: unknown, actor: Actor) {
+    const parsed = maintenanceLogSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((issue) => issue.message).join(' '));
+    }
+    const equipment = await this.equipmentModel.findById(equipmentId).exec();
+    if (!equipment) throw new NotFoundException('Equipment not found.');
+    const row = await this.maintenanceModel.create({
+      equipmentId: equipment._id,
+      type: parsed.data.type,
+      startedAt: new Date(parsed.data.startedAt),
+      completedAt: parsed.data.completedAt ? new Date(parsed.data.completedAt) : null,
+      description: parsed.data.description,
+      performedBy: parsed.data.performedBy ?? null,
+      costMinor: parsed.data.costMinor ?? null,
+      downtimeMinutes: parsed.data.downtimeMinutes ?? null,
+      notes: parsed.data.notes ?? null,
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entityType: 'MaintenanceLog',
+      entityId: row._id.toString(),
+      after: { equipment: equipment.code, type: row.type, description: row.description, downtimeMinutes: row.downtimeMinutes },
+      metadata: { actor: actor.userName },
+    });
+    return this.toMaintenance(row);
   }
 
   async temperatureLogs(equipmentId?: string): Promise<TemperatureLog[]> {
@@ -394,6 +491,35 @@ export class QualityService {
       dueAt: row.dueAt?.toISOString() ?? null,
       status: row.status,
       completedAt: row.completedAt?.toISOString() ?? null,
+    };
+  }
+
+  private toCalibration(row: CalibrationRecordEntity) {
+    return {
+      id: row._id.toString(),
+      equipmentId: row.equipmentId.toString(),
+      performedAt: row.performedAt.toISOString(),
+      dueAt: row.dueAt?.toISOString() ?? null,
+      result: row.result,
+      standard: row.standard,
+      lot: row.lot,
+      notes: row.notes,
+      performedById: row.performedBy?.toString() ?? null,
+    };
+  }
+
+  private toMaintenance(row: MaintenanceLogEntity) {
+    return {
+      id: row._id.toString(),
+      equipmentId: row.equipmentId.toString(),
+      type: row.type,
+      startedAt: row.startedAt.toISOString(),
+      completedAt: row.completedAt?.toISOString() ?? null,
+      description: row.description,
+      performedBy: row.performedBy,
+      costMinor: row.costMinor,
+      downtimeMinutes: row.downtimeMinutes,
+      notes: row.notes,
     };
   }
 

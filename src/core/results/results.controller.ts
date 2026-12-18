@@ -17,6 +17,7 @@ import type { AuthenticatedUser } from '../../common/auth/authenticated-user';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/auth.decorators';
 import { ResultsService } from './results.service';
+import { CriticalCallbackDto } from './dto/critical-callback.dto';
 import { ResultPdfService } from './result-pdf.service';
 
 @ApiTags('Results')
@@ -128,6 +129,22 @@ export class ResultsController {
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
   release(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.results.release(id, user);
+  }
+
+  @Get(':id/critical-callbacks')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST', 'TECHNOLOGIST', 'PATHOLOGIST')
+  criticalCallbacks(@Param('id') id: string) {
+    return this.results.criticalCallbacks(id);
+  }
+
+  @Post(':id/critical-callbacks')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST', 'TECHNOLOGIST', 'PATHOLOGIST')
+  addCriticalCallback(
+    @Param('id') id: string,
+    @Body() dto: CriticalCallbackDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.results.addCriticalCallback(id, dto, user);
   }
 
   @Post(':id/acknowledge-critical')

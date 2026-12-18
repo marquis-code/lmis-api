@@ -12,6 +12,7 @@ import { tenantPlugin } from '../../common/database/tenant.plugin';
 
 export const ResultSetModelName = 'ResultSet';
 export const ResultVersionModelName = 'ResultVersion';
+export const CriticalCallbackModelName = 'CriticalCallback';
 
 export interface ResultSetEntity {
   _id: Types.ObjectId;
@@ -80,6 +81,66 @@ ResultSetSchema.plugin(tenantPlugin);
 ResultSetSchema.index({ labId: 1, testRequestId: 1 }, { unique: true });
 ResultSetSchema.index({ labId: 1, patientId: 1, testCode: 1, createdAt: -1 });
 ResultSetSchema.index({ labId: 1, discipline: 1, status: 1 });
+
+export interface CriticalCallbackEntity {
+  _id: Types.ObjectId;
+  labId: Types.ObjectId;
+  resultSetId: Types.ObjectId;
+  caseId: Types.ObjectId;
+  patientId: Types.ObjectId;
+  testRequestId: Types.ObjectId;
+  analyteKey: string | null;
+  valueSnapshot: unknown;
+  unit: string | null;
+  calledBy: Types.ObjectId | null;
+  calledAt: Date;
+  contactedName: string;
+  contactedRole: string | null;
+  contactedPhone: string | null;
+  outcome: 'CALLED' | 'CONFIRMED' | 'UNSUCCESSFUL';
+  confirmedByName: string | null;
+  confirmedAt: Date | null;
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const CriticalCallbackSchema = new Schema<CriticalCallbackEntity>(
+  {
+    resultSetId: { type: Schema.Types.ObjectId, ref: ResultSetModelName, required: true },
+    caseId: { type: Schema.Types.ObjectId, ref: 'Case', required: true },
+    patientId: { type: Schema.Types.ObjectId, ref: 'Patient', required: true },
+    testRequestId: { type: Schema.Types.ObjectId, ref: 'TestRequest', required: true },
+    analyteKey: { type: String, default: null, maxlength: 80 },
+    valueSnapshot: { type: Schema.Types.Mixed, default: null },
+    unit: { type: String, default: null, maxlength: 40 },
+    calledBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    calledAt: { type: Date, required: true, default: Date.now },
+    contactedName: { type: String, required: true, trim: true, maxlength: 160 },
+    contactedRole: { type: String, default: null, maxlength: 120 },
+    contactedPhone: { type: String, default: null, maxlength: 40 },
+    outcome: { type: String, enum: ['CALLED', 'CONFIRMED', 'UNSUCCESSFUL'], required: true },
+    confirmedByName: { type: String, default: null, maxlength: 160 },
+    confirmedAt: { type: Date, default: null },
+    note: { type: String, default: null, maxlength: 1000 },
+  },
+  baseSchemaOptions('critical_callback_logs'),
+);
+CriticalCallbackSchema.plugin(tenantPlugin);
+CriticalCallbackSchema.index({ labId: 1, resultSetId: 1, calledAt: -1 });
+CriticalCallbackSchema.index({ labId: 1, caseId: 1, calledAt: -1 });
+CriticalCallbackSchema.pre('updateOne', function (next) {
+  next(new Error('Critical callback logs are append-only.'));
+});
+CriticalCallbackSchema.pre('findOneAndUpdate', function (next) {
+  next(new Error('Critical callback logs are append-only.'));
+});
+CriticalCallbackSchema.pre('deleteOne', function (next) {
+  next(new Error('Critical callback logs are append-only.'));
+});
+CriticalCallbackSchema.pre('deleteMany', function (next) {
+  next(new Error('Critical callback logs are append-only.'));
+});
 
 export interface ResultVersionEntity {
   _id: Types.ObjectId;

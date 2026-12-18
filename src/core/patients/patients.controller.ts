@@ -6,7 +6,12 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/auth.decorators';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { CreatePatientDto, PatientListQueryDto, UpdatePatientDto } from './dto/patient.dto';
+import {
+  CreatePatientDto,
+  PatientDuplicateQueryDto,
+  PatientListQueryDto,
+  UpdatePatientDto,
+} from './dto/patient.dto';
 import { PatientsService } from './patients.service';
 
 @ApiTags('Patients')
@@ -20,6 +25,13 @@ export class PatientsController {
   @ApiOperation({ summary: 'Search and paginate patients' })
   list(@Query() query: PatientListQueryDto): Promise<Paginated<PatientDto>> {
     return this.patientsService.list(query);
+  }
+
+  @Get('duplicates')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST', 'GROSSER', 'TECHNOLOGIST', 'PATHOLOGIST')
+  @ApiOperation({ summary: 'Find likely duplicate patients before registration' })
+  duplicates(@Query() query: PatientDuplicateQueryDto) {
+    return this.patientsService.duplicates(query);
   }
 
   @Post()

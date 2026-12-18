@@ -169,6 +169,10 @@ export interface Specimen {
   currentStation: Station | null;
   rejectionReason: string | null;
   rejectionCode: RejectionReasonCode | null;
+  storageLocation: string | null;
+  retentionUntil: string | null;
+  disposedAt: string | null;
+  disposalReason: string | null;
   createdAt: string;
 }
 

@@ -22,6 +22,30 @@ export class QualityController {
     return this.quality.createEquipment(body, currentActor());
   }
 
+  @Get('equipment/:id/calibrations')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
+  calibrations(@Param('id') id: string) {
+    return this.quality.calibrations(id);
+  }
+
+  @Post('equipment/:id/calibrations')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST', 'TECHNOLOGIST')
+  recordCalibration(@Param('id') id: string, @Body() body: unknown) {
+    return this.quality.recordCalibration(id, body, currentActor());
+  }
+
+  @Get('equipment/:id/maintenance')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
+  maintenance(@Param('id') id: string) {
+    return this.quality.maintenanceLogs(id);
+  }
+
+  @Post('equipment/:id/maintenance')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST', 'TECHNOLOGIST')
+  recordMaintenance(@Param('id') id: string, @Body() body: unknown) {
+    return this.quality.recordMaintenance(id, body, currentActor());
+  }
+
   @Get('equipment/:id/temperature')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST', 'SCIENTIST', 'TECHNOLOGIST')
   temperatures(@Param('id') id: string) {

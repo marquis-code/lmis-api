@@ -14,6 +14,8 @@ import { ResultsController } from './results.controller';
 import { ResultsService } from './results.service';
 import { ResultPdfService } from './result-pdf.service';
 import {
+  CriticalCallbackModelName,
+  CriticalCallbackSchema,
   ResultSetModelName,
   ResultSetSchema,
   ResultVersionModelName,
@@ -25,6 +27,7 @@ import {
     MongooseModule.forFeature([
       { name: ResultSetModelName, schema: ResultSetSchema },
       { name: ResultVersionModelName, schema: ResultVersionSchema },
+      { name: CriticalCallbackModelName, schema: CriticalCallbackSchema },
       { name: TestRequestModelName, schema: TestRequestSchema },
       { name: CaseModelName, schema: CaseSchema },
       { name: LabModelName, schema: LabSchema },

@@ -157,6 +157,10 @@ export function toSpecimen(specimen: SpecimenEntity): SpecimenDto {
     currentStation: specimen.currentStation,
     rejectionReason: specimen.rejectionReason,
     rejectionCode: (specimen.rejectionCode as SpecimenDto['rejectionCode']) ?? null,
+    storageLocation: specimen.storageLocation ?? null,
+    retentionUntil: toIso(specimen.retentionUntil),
+    disposedAt: toIso(specimen.disposedAt),
+    disposalReason: specimen.disposalReason ?? null,
     createdAt: toIso(specimen.createdAt) ?? new Date().toISOString(),
   };
 }

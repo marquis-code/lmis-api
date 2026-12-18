@@ -167,6 +167,53 @@ export class UpdatePatientDto {
   nextOfKin?: NextOfKinDto;
 }
 
+export class PatientDuplicateQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  mrn?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  firstName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  lastName?: string;
+
+  @ApiPropertyOptional({ enum: SEXES })
+  @IsOptional()
+  @IsEnum(SEXES)
+  sex?: Sex;
+
+  @ApiPropertyOptional({ example: '1979-04-12' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateOfBirth must be YYYY-MM-DD.' })
+  dateOfBirth?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  nationalId?: string;
+
+  @ApiPropertyOptional({ description: 'Current patient being edited, excluded from candidates.' })
+  @IsOptional()
+  @IsString()
+  excludeId?: string;
+}
+
 export class PatientListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'MRN, name or phone' })
   @IsOptional()

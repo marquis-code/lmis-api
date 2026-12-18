@@ -9,9 +9,11 @@ import { toPatient } from '../../common/serializers/entities';
 import { AuditService } from '../audit/audit.service';
 import { LabsService } from '../labs/labs.service';
 import { PatientModelName, type NextOfKinEntity, type PatientEntity } from './patient.schema';
+import { scoreDuplicate, type PatientDuplicateCandidate } from './patient-duplicate';
 import type {
   CreatePatientDto,
   NextOfKinDto,
+  PatientDuplicateQueryDto,
   PatientListQueryDto,
   UpdatePatientDto,
 } from './dto/patient.dto';
@@ -41,6 +43,74 @@ export class PatientsService {
       this.patientModel.countDocuments(filter).exec(),
     ]);
     return buildPaginated(patients.map(toPatient), total, query.page, query.limit);
+  }
+
+  /**
+   * Duplicate detection only. No automatic merge: staff decide, then use the
+   * normal registration/reuse path or a controlled merge process.
+   */
+  async duplicates(query: PatientDuplicateQueryDto): Promise<PatientDuplicateCandidate[]> {
+    const clip = (value: string) => value.trim().slice(0, 100);
+    const mrn = query.mrn?.trim().toUpperCase();
+    const phoneDigits = (query.phone ?? '').replace(/\D/g, '');
+    const phoneTail = phoneDigits.slice(-10);
+    const hasName = Boolean(query.firstName?.trim() || query.lastName?.trim());
+    if (!mrn && phoneTail.length < 7 && !hasName && !query.nationalId) return [];
+    const or: Record<string, unknown>[] = [];
+    if (mrn) or.push({ mrn });
+    if (query.nationalId) or.push({ nationalId: query.nationalId.trim() });
+    if (phoneTail.length >= 7) {
+      const tail = phoneTail.slice(-9);
+      const pattern = tail.split('').join('\\D*');
+      or.push({ phone: { $regex: `${pattern}$` } });
+    }
+    if (query.lastName) {
+      or.push({ lastName: { $regex: escapeRegex(clip(query.lastName)), $options: 'i' } });
+    }
+    if (query.firstName) {
+      or.push({ firstName: { $regex: escapeRegex(clip(query.firstName)), $options: 'i' } });
+    }
+    const filter: Record<string, unknown> = { $or: or };
+    if (query.excludeId && Types.ObjectId.isValid(query.excludeId)) {
+      filter._id = { $ne: new Types.ObjectId(query.excludeId) };
+    }
+    const candidates = await this.patientModel.find(filter).limit(200).exec();
+    const input = {
+      mrn: query.mrn,
+      firstName: query.firstName,
+      lastName: query.lastName,
+      sex: query.sex,
+      dateOfBirth: query.dateOfBirth,
+      phone: query.phone,
+      nationalId: query.nationalId,
+    };
+    return candidates
+      .map((candidate) => {
+        const result = scoreDuplicate(input, {
+          mrn: candidate.mrn,
+          firstName: candidate.firstName,
+          lastName: candidate.lastName,
+          sex: candidate.sex,
+          dateOfBirth: candidate.dateOfBirth?.toISOString() ?? null,
+          phone: candidate.phone,
+          nationalId: candidate.nationalId,
+        });
+        return {
+          id: candidate._id.toString(),
+          mrn: candidate.mrn,
+          firstName: candidate.firstName,
+          lastName: candidate.lastName,
+          sex: candidate.sex,
+          dateOfBirth: candidate.dateOfBirth?.toISOString() ?? null,
+          age: candidate.age,
+          phone: candidate.phone,
+          nationalId: candidate.nationalId,
+          ...result,
+        };
+      })
+      .filter((candidate) => candidate.score > 0)
+      .sort((a, b) => b.score - a.score || a.lastName.localeCompare(b.lastName))
+      .slice(0, 20);
   }
 
   async get(id: string): Promise<PatientDto> {
