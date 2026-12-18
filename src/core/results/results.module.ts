@@ -10,7 +10,16 @@ import { RulesModule } from '../rules/rules.module';
 import { TestRequestsModule } from '../test-requests/test-requests.module';
 import { TestRequestModelName, TestRequestSchema } from '../test-requests/test-request.schema';
 import { UserModelName, UserSchema } from '../users/user.schema';
-import { ChemistryInterferenceModelName, ChemistryInterferenceSchema } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
+import {
+  ChemistryDilutionModelName,
+  ChemistryDilutionSchema,
+  ChemistryInterferenceModelName,
+  ChemistryInterferenceSchema,
+  ChemistryReflexLinkModelName,
+  ChemistryReflexLinkSchema,
+  ChemistryTestConfigModelName,
+  ChemistryTestConfigSchema,
+} from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 import { ResultsController } from './results.controller';
 import { ResultsService } from './results.service';
 import { ResultPdfService } from './result-pdf.service';
@@ -35,6 +44,9 @@ import {
       { name: PatientModelName, schema: PatientSchema },
       { name: UserModelName, schema: UserSchema },
       { name: ChemistryInterferenceModelName, schema: ChemistryInterferenceSchema },
+      { name: ChemistryTestConfigModelName, schema: ChemistryTestConfigSchema },
+      { name: ChemistryDilutionModelName, schema: ChemistryDilutionSchema },
+      { name: ChemistryReflexLinkModelName, schema: ChemistryReflexLinkSchema },
     ]),
     CatalogModule,
     RulesModule,

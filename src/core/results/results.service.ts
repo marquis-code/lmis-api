@@ -40,7 +40,12 @@ import {
   type ResultVersionEntity,
 } from './result.schema';
 import { calculateAnalytes } from './result-calculator';
-import { ChemistryInterferenceModelName } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
+import {
+  ChemistryDilutionModelName,
+  ChemistryInterferenceModelName,
+  ChemistryReflexLinkModelName,
+  ChemistryTestConfigModelName,
+} from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 import { resolveCriticalCallbackAnalyte } from './critical-callback';
 import type { CriticalCallbackDto } from './dto/critical-callback.dto';
 
@@ -67,6 +72,12 @@ export class ResultsService {
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
     @InjectModel(ChemistryInterferenceModelName)
     private readonly interferenceModel: Model<any>,
+    @InjectModel(ChemistryTestConfigModelName)
+    private readonly chemistryConfigModel: Model<any>,
+    @InjectModel(ChemistryDilutionModelName)
+    private readonly dilutionModel: Model<any>,
+    @InjectModel(ChemistryReflexLinkModelName)
+    private readonly reflexLinkModel: Model<any>,
     private readonly catalog: CatalogService,
     private readonly rules: RulesService,
     private readonly testRequests: TestRequestsService,
@@ -193,6 +204,7 @@ export class ResultsService {
       result.values = values;
       result.comment = input.comment ?? null;
       result.critical = values.some((value) => value.critical);
+      const dilutionRequired = await this.applyLinearityRules(result, values, session);
       const blockedByInterference = await this.isBlockedByInterference(result.caseId, result.testCode);
       result.currentVersion += 1;
       result.status = this.complete(definition, values) ? 'RESULTED' : 'DRAFT';
@@ -219,6 +231,7 @@ export class ResultsService {
           if (
             action.type === 'AUTO_VERIFY' &&
             !blockedByInterference &&
+            !dilutionRequired &&
             this.complete(definition, values) &&
             !result.critical
           ) {
@@ -228,13 +241,38 @@ export class ResultsService {
             result.verifiedBy = request.requestedBy ?? null;
           }
           if (action.type === 'REFLEX_TEST' && action.testCode) {
-            await this.addReflexRequest(
+            const reflexRequestId = await this.addReflexRequest(
               caseDoc,
               result.discipline,
               action.testCode,
               actor,
               session,
             );
+            if (reflexRequestId) {
+              const existingLink = await this.reflexLinkModel
+                .findOne({
+                  parentTestRequestId: request._id,
+                  reflexTestRequestId: reflexRequestId,
+                })
+                .session(session)
+                .exec();
+              if (!existingLink) {
+                await this.reflexLinkModel.create(
+                  [
+                    {
+                      parentTestRequestId: request._id,
+                      reflexTestRequestId: reflexRequestId,
+                      triggerTestCode: result.testCode,
+                      ruleId: new Types.ObjectId(match.rule.id),
+                      ruleVersion: match.rule.version ?? null,
+                      reason: match.message,
+                      createdBy: new Types.ObjectId(actor.id),
+                    },
+                  ],
+                  { session },
+                );
+              }
+            }
           }
         }
       }
@@ -655,13 +693,13 @@ export class ResultsService {
     testCode: string,
     actor: AuthenticatedUser,
     session: ClientSession,
-  ): Promise<void> {
+  ): Promise<Types.ObjectId | null> {
     const exists = await this.requestModel
       .findOne({ caseId: caseDoc._id, discipline, code: testCode.toUpperCase() })
       .session(session)
       .exec();
-    if (exists) return;
-    await this.requestModel.create(
+    if (exists) return exists._id;
+    const created = await this.requestModel.create(
       [
         {
           caseId: caseDoc._id,
@@ -677,6 +715,57 @@ export class ResultsService {
       ],
       { session },
     );
+    return created[0]?._id ?? null;
+  }
+
+  private async applyLinearityRules(
+    result: ResultSetEntity,
+    values: ResultValue[],
+    session: ClientSession,
+  ): Promise<boolean> {
+    const config = await this.chemistryConfigModel
+      .findOne({ testCode: result.testCode.toUpperCase(), active: true })
+      .sort({ version: -1 })
+      .session(session)
+      .exec();
+    if (!config) return false;
+    let required = false;
+    for (const value of values) {
+      if (typeof value.value !== 'number') continue;
+      const analyteConfig = (config.analyteConfigs ?? []).find(
+        (item: { analyteKey?: string }) => item.analyteKey === value.analyteKey,
+      ) as { linearityHigh?: number; linearityLow?: number; dilutionFactor?: number } | undefined;
+      const high = Number(analyteConfig?.linearityHigh);
+      if (!Number.isFinite(high) || value.value <= high) continue;
+      required = true;
+      const existing = await this.dilutionModel
+        .findOne({
+          resultId: result._id,
+          analyteKey: value.analyteKey,
+          status: { $in: ['REQUESTED', 'RUNNING'] },
+        })
+        .session(session)
+        .exec();
+      if (!existing) {
+        await this.dilutionModel.create(
+          [
+            {
+              resultId: result._id,
+              testCode: result.testCode.toUpperCase(),
+              analyteKey: value.analyteKey,
+              originalValue: value.value,
+              originalUnit: value.unit,
+              linearityHigh: high,
+              dilutionFactor: analyteConfig?.dilutionFactor ?? 2,
+              status: 'REQUESTED',
+              reason: `Result exceeds linearity high limit ${high}.`,
+            },
+          ],
+          { session },
+        );
+      }
+    }
+    return required;
   }
 
   private async appendVersion(
