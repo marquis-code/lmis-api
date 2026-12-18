@@ -77,6 +77,11 @@ export class BloodBankService {
   async screenings(donationId: string) { return this.screeningModel.find({ donationId: this.oid(donationId) }).exec(); }
   async createScreening(donationId: string, body: Record<string, unknown>, userId: string | null) {
     if (!body.marker) throw new BadRequestException('marker is required.');
+    const policy = await this.policyModel.findOne({ status: 'ACTIVE' }).sort({ version: -1 }).exec();
+    const panel = (policy?.donorTtiPanel ?? []).map((marker: string) => marker.toUpperCase());
+    if (panel.length > 0 && String(body.marker).toUpperCase() !== 'OTHER' && !panel.includes(String(body.marker).toUpperCase())) {
+      throw new BadRequestException('This screening marker is not in the active donor TTI panel.');
+    }
     const donation = await this.donationModel.findById(this.oid(donationId)).exec();
     if (!donation) throw new NotFoundException('Donation not found.');
     const screening = await this.screeningModel.create({ donationId: donation._id, marker: body.marker, method: body.method ?? null, result: body.result ?? null, reactive: Boolean(body.reactive), performedBy: userId ? new Types.ObjectId(userId) : null, performedAt: new Date(), notes: body.notes ?? null });
