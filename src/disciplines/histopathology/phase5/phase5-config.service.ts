@@ -4,7 +4,7 @@ import { Model, Types } from 'mongoose';
 import { HistopathologyConfigModelName } from './phase5-config.schema';
 import { licenceActivationBlock } from './phase5-config.rules';
 
-const TYPES = ['CHECKLIST', 'GROSS_TEMPLATE', 'CYTOLOGY_TEMPLATE', 'IHC_PANEL', 'IHC_SCORING_RULE', 'POLICY'];
+const TYPES = ['CHECKLIST', 'GROSS_TEMPLATE', 'CYTOLOGY_TEMPLATE', 'IHC_PANEL', 'IHC_SCORING_RULE', 'POLICY', 'STAGING_EDITION'];
 
 @Injectable()
 export class Phase5ConfigService {
@@ -45,6 +45,8 @@ export class Phase5ConfigService {
       changeReason: body.changeReason ?? null,
       effectiveFrom: body.effectiveFrom ? new Date(String(body.effectiveFrom)) : null,
       isSeed: Boolean(body.isSeed),
+      stagingEdition: body.stagingEdition ?? null,
+      stagingEditionExpected: body.stagingEditionExpected ?? body.stagingEdition ?? null,
       createdBy: userId ? new Types.ObjectId(userId) : null,
     });
   }
@@ -65,11 +67,18 @@ export class Phase5ConfigService {
     return row;
   }
 
-  async approve(id: string, userId: string | null) {
+  async approve(id: string, body: Record<string, unknown> | undefined, userId: string | null) {
     const row = await this.model.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Configuration not found.');
     const block = licenceActivationBlock({ type: row.type, source: row.source, licenceConfirmed: row.licenceConfirmed });
     if (block) throw new ConflictException(block);
+    if (row.type === 'CHECKLIST' && row.stagingEditionExpected) {
+      const setting = await this.model.findOne({ type: 'STAGING_EDITION', code: row.code, status: 'ACTIVE' }).sort({ version: -1 }).exec();
+      if (setting?.stagingEdition && setting.stagingEdition !== row.stagingEditionExpected) {
+        if (!body?.reason) throw new ConflictException('The tenant staging edition differs from the edition this checklist expects. A reason is required.');
+        row.stagingEditionConflictReason = String(body.reason);
+      }
+    }
     await this.model.updateMany(
       { type: row.type, code: row.code, _id: { $ne: row._id }, status: 'ACTIVE' },
       { $set: { status: 'RETIRED' } },

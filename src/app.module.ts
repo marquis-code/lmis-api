@@ -16,6 +16,7 @@ import { ChemistryPhase3Module } from './disciplines/chemistry/phase3/chemistry-
 import { HaematologyPhase4Module } from './disciplines/haematology/phase4/haematology-phase4.module';
 import { Phase5ConfigModule } from './disciplines/histopathology/phase5/phase5-config.module';
 import { Phase5ReceiptModule } from './disciplines/histopathology/phase5/phase5-receipt.module';
+import { Phase5GrossingModule } from './disciplines/histopathology/phase5/phase5-grossing.module';
 import {
   RequestContextMiddleware,
   TenantMiddleware,
@@ -183,6 +184,7 @@ import { WsiModule } from './extensions/wsi/wsi.module';
     HaematologyPhase4Module,
     Phase5ConfigModule,
     Phase5ReceiptModule,
+    Phase5GrossingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

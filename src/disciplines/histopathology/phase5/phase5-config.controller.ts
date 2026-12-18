@@ -33,7 +33,7 @@ export class Phase5ConfigController {
 
   @Post(':id/approve')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
-  approve(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) { return this.config.approve(id, user.id); }
+  approve(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.config.approve(id, body, user.id); }
 
   @Post(':id/retire')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')

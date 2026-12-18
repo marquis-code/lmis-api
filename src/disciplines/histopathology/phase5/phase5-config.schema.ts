@@ -8,7 +8,7 @@ export const HistopathologyConfigSchema = new Schema(
     type: {
       type: String,
       required: true,
-      enum: ['CHECKLIST', 'GROSS_TEMPLATE', 'CYTOLOGY_TEMPLATE', 'IHC_PANEL', 'IHC_SCORING_RULE', 'POLICY'],
+      enum: ['CHECKLIST', 'GROSS_TEMPLATE', 'CYTOLOGY_TEMPLATE', 'IHC_PANEL', 'IHC_SCORING_RULE', 'POLICY', 'STAGING_EDITION'],
       index: true,
     },
     code: { type: String, required: true, uppercase: true, trim: true, index: true },
@@ -30,6 +30,9 @@ export const HistopathologyConfigSchema = new Schema(
     approvedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     approvedAt: { type: Date, default: null },
     isSeed: { type: Boolean, default: false },
+    stagingEdition: { type: String, enum: ['AJCC_8', 'UICC_8', 'UICC_9', null], default: null },
+    stagingEditionExpected: { type: String, enum: ['AJCC_8', 'UICC_8', 'UICC_9', null], default: null },
+    stagingEditionConflictReason: { type: String, default: null },
   },
   baseSchemaOptions('histopathology_configs'),
 );
