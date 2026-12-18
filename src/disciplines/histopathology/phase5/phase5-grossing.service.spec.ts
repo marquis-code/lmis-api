@@ -60,6 +60,16 @@ describe('Phase5GrossingService', () => {
     expect(audit.record).toHaveBeenCalledTimes(2);
   });
 
+  it('attaches a photo to the gross record in the owning tenant', async () => {
+    const record = { _id: '507f1f77bcf86cd799439002', images: [], save: jest.fn().mockResolvedValue(undefined) };
+    const recordModel = model({ findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(record) }) });
+    const photoModel = model({ create: jest.fn().mockImplementation((value) => Promise.resolve({ ...value, _id: 'photo-1' })) });
+    const service = new Phase5GrossingService(model() as never, recordModel as never, photoModel as never, model() as never, { record: jest.fn() } as never);
+    const photo = await service.attachPhoto('507f1f77bcf86cd799439002', { storageKey: 'tenant-a/gross/photo-1.png', caption: 'Cut surface' }, '507f1f77bcf86cd799439003');
+    expect(photo.storageKey).toBe('tenant-a/gross/photo-1.png');
+    expect(record.images).toHaveLength(1);
+  });
+
   it('does not attach a photo when the record is not visible in the current tenant scope', async () => {
     const recordModel = model({ findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }) });
     const service = new Phase5GrossingService(model() as never, recordModel as never, model() as never, model() as never, { record: jest.fn() } as never);
