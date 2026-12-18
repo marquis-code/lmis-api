@@ -21,14 +21,17 @@ import { AuditService } from '../../core/audit/audit.service';
 import { CaseModelName, type CaseEntity } from '../../core/cases/case.schema';
 import { LabsService } from '../../core/labs/labs.service';
 import { PatientModelName, type PatientEntity } from '../../core/patients/patient.schema';
+import { BillingAccountModelName, type BillingAccountEntity } from './billing-account.schema';
 import { InvoiceModelName, type InvoiceEntity } from './invoice.schema';
 import { PaymentModelName, type PaymentEntity } from './payment.schema';
 import type {
   ClaimQueryDto,
+  CreateBillingAccountDto,
   CreateInvoiceDto,
   InitializePaymentDto,
   InvoiceQueryDto,
   ManualPaymentDto,
+  UpdateBillingAccountDto,
 } from './dto/billing.dto';
 
 @Injectable()
@@ -41,10 +44,82 @@ export class BillingService {
     @InjectModel(PaymentModelName) private readonly paymentModel: Model<PaymentEntity>,
     @InjectModel(CaseModelName) private readonly caseModel: Model<CaseEntity>,
     @InjectModel(PatientModelName) private readonly patientModel: Model<PatientEntity>,
+    @InjectModel(BillingAccountModelName)
+    private readonly accountModel: Model<BillingAccountEntity>,
     private readonly labs: LabsService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
   ) {}
+
+  async accounts() {
+    const rows = await this.accountModel.find({}).sort({ type: 1, name: 1 }).exec();
+    return rows.map((row) => this.toBillingAccount(row));
+  }
+
+  async createAccount(dto: CreateBillingAccountDto, user: AuthenticatedUser) {
+    const code = dto.code.trim().toUpperCase();
+    const existing = await this.accountModel.findOne({ code }).exec();
+    if (existing) throw new ConflictException('A billing account with this code already exists.');
+    const row = await this.accountModel.create({
+      type: dto.type,
+      name: dto.name.trim(),
+      code,
+      contactName: dto.contactName?.trim() || null,
+      email: dto.email?.trim() || null,
+      phone: dto.phone?.trim() || null,
+      address: dto.address?.trim() || null,
+      creditLimit: dto.creditLimit ?? null,
+      active: dto.active ?? true,
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entityType: 'BillingAccount',
+      entityId: row._id.toString(),
+      after: this.toBillingAccount(row),
+      metadata: { actor: user.email },
+    });
+    return this.toBillingAccount(row);
+  }
+
+  async updateAccount(id: string, dto: UpdateBillingAccountDto, user: AuthenticatedUser) {
+    const row = await this.accountModel.findById(id).exec();
+    if (!row) throw new NotFoundException('Billing account not found.');
+    const before = this.toBillingAccount(row);
+    if (dto.name !== undefined) row.name = dto.name.trim();
+    if (dto.contactName !== undefined) row.contactName = dto.contactName?.trim() || null;
+    if (dto.email !== undefined) row.email = dto.email?.trim() || null;
+    if (dto.phone !== undefined) row.phone = dto.phone?.trim() || null;
+    if (dto.address !== undefined) row.address = dto.address?.trim() || null;
+    if (dto.creditLimit !== undefined) row.creditLimit = dto.creditLimit;
+    if (dto.active !== undefined) row.active = dto.active;
+    await row.save();
+    await this.audit.record({
+      action: 'UPDATE',
+      entityType: 'BillingAccount',
+      entityId: row._id.toString(),
+      before,
+      after: this.toBillingAccount(row),
+      metadata: { actor: user.email },
+    });
+    return this.toBillingAccount(row);
+  }
+
+  private toBillingAccount(row: BillingAccountEntity) {
+    return {
+      id: row._id.toString(),
+      type: row.type,
+      name: row.name,
+      code: row.code,
+      contactName: row.contactName,
+      email: row.email,
+      phone: row.phone,
+      address: row.address,
+      creditLimit: row.creditLimit,
+      active: row.active,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
 
   async create(dto: CreateInvoiceDto, user: AuthenticatedUser): Promise<Invoice> {
     const caseDoc = await this.caseModel.findById(dto.caseId).exec();

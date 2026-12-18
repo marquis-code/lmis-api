@@ -4,6 +4,7 @@ import {
   Get,
   Headers,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -18,11 +19,13 @@ import { Public, Roles } from '../../common/decorators/auth.decorators';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import {
   ClaimQueryDto,
+  CreateBillingAccountDto,
   CreateInvoiceDto,
   InitializePaymentDto,
   InvoiceQueryDto,
   ManualPaymentDto,
   PaymentEventDto,
+  UpdateBillingAccountDto,
 } from './dto/billing.dto';
 import { BillingService } from './billing.service';
 
@@ -33,6 +36,31 @@ const BILLING_ROLES = ['SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST'] as const;
 @Controller()
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
+
+  @Get('billing/accounts')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'RECEPTIONIST')
+  @ApiOperation({ summary: 'HMO and corporate billing accounts' })
+  accounts() {
+    return this.billing.accounts();
+  }
+
+  @Post('billing/accounts')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN')
+  @ApiOperation({ summary: 'Create an HMO or corporate account' })
+  createAccount(@Body() dto: CreateBillingAccountDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.billing.createAccount(dto, user);
+  }
+
+  @Patch('billing/accounts/:id')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN')
+  @ApiOperation({ summary: 'Update an HMO or corporate account' })
+  updateAccount(
+    @Param('id') id: string,
+    @Body() dto: UpdateBillingAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.billing.updateAccount(id, dto, user);
+  }
 
   @Post('invoices')
   @Roles(...BILLING_ROLES)
