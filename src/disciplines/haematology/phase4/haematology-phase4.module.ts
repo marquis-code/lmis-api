@@ -5,6 +5,9 @@ import { HaematologyPhase4Service } from './haematology-phase4.service';
 import { BloodBankService } from './blood-bank.service';
 import { hm, bb } from './haematology-phase4.schema';
 import { PatientModelName, PatientSchema } from '../../../core/patients/patient.schema';
+import { RetentionPolicyModelName, RetentionPolicySchema } from './retention.schema';
+import { RetentionService } from './retention.service';
+import { RetentionController } from './retention.controller';
 
 @Module({
   imports: [
@@ -15,11 +18,12 @@ import { PatientModelName, PatientSchema } from '../../../core/patients/patient.
           schema: entry.schema,
         })),
         { name: PatientModelName, schema: PatientSchema },
+        { name: RetentionPolicyModelName, schema: RetentionPolicySchema },
       ],
     ),
   ],
-  controllers: [HaematologyPhase4Controller, BloodBankController],
-  providers: [HaematologyPhase4Service, BloodBankService],
+  controllers: [HaematologyPhase4Controller, BloodBankController, RetentionController],
+  providers: [HaematologyPhase4Service, BloodBankService, RetentionService],
   exports: [HaematologyPhase4Service, BloodBankService],
 })
 export class HaematologyPhase4Module {}
