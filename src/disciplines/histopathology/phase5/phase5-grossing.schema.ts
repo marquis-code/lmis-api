@@ -60,6 +60,9 @@ export const GrossRecordSchema = new Schema(
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     completedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     completedAt: { type: Date, default: null },
+    signedOutAt: { type: Date, default: null },
+    signedOutBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    blockIds: { type: [Schema.Types.ObjectId], default: [] },
   },
   baseSchemaOptions('histopathology_gross_records'),
 );
@@ -93,8 +96,44 @@ export const GrossTaskSchema = new Schema(
     status: { type: String, enum: ['PENDING', 'COMPLETE'], default: 'PENDING' },
     completedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     completedAt: { type: Date, default: null },
+    signedOutAt: { type: Date, default: null },
+    signedOutBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    blockIds: { type: [Schema.Types.ObjectId], default: [] },
   },
   baseSchemaOptions('histopathology_gross_tasks'),
 );
 GrossTaskSchema.plugin(tenantPlugin);
 GrossTaskSchema.index({ labId: 1, grossRecordId: 1, type: 1 });
+
+
+export const GrossEditModelName = 'HistopathologyGrossEdit';
+export const GrossEditSchema = new Schema(
+  {
+    grossRecordId: { type: Schema.Types.ObjectId, ref: GrossRecordModelName, required: true, index: true },
+    action: { type: String, required: true },
+    field: { type: String, required: true },
+    oldValue: { type: Object, default: null },
+    newValue: { type: Object, default: null },
+    changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    changedAt: { type: Date, default: Date.now },
+  },
+  baseSchemaOptions('histopathology_gross_edits'),
+);
+GrossEditSchema.plugin(tenantPlugin);
+GrossEditSchema.index({ labId: 1, grossRecordId: 1, changedAt: -1 });
+
+export const GrossLabelQueueModelName = 'HistopathologyGrossLabelQueue';
+export const GrossLabelQueueSchema = new Schema(
+  {
+    grossRecordId: { type: Schema.Types.ObjectId, ref: GrossRecordModelName, required: true, index: true },
+    blockId: { type: Schema.Types.ObjectId, ref: 'Block', required: true },
+    caseId: { type: Schema.Types.ObjectId, ref: 'Case', required: true },
+    label: { type: String, required: true },
+    barcode: { type: String, default: null },
+    status: { type: String, enum: ['PENDING', 'PRINTED', 'FAILED'], default: 'PENDING' },
+    printedAt: { type: Date, default: null },
+  },
+  baseSchemaOptions('histopathology_gross_label_queue'),
+);
+GrossLabelQueueSchema.plugin(tenantPlugin);
+GrossLabelQueueSchema.index({ labId: 1, status: 1, createdAt: 1 });

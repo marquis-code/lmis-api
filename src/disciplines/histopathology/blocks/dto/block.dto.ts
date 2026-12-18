@@ -40,6 +40,14 @@ export class GrossBlockDto {
   @IsString({ each: true })
   @MaxLength(2_000, { each: true })
   blockDescriptions?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Optional grosser-edited cassette labels; suggestions are not enforced.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_BLOCK_COUNT)
+  @IsString({ each: true })
+  @MaxLength(20, { each: true })
+  blockLabels?: string[];
 }
 
 export class BlockListQueryDto extends PaginationQueryDto {

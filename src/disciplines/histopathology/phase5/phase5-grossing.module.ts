@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditModule } from '../../../core/audit/audit.module';
+import { BlocksModule } from '../blocks/blocks.module';
 import {
+  GrossEditModelName, GrossEditSchema,
+  GrossLabelQueueModelName, GrossLabelQueueSchema,
   GrossPhotoModelName, GrossPhotoSchema,
   GrossRecordModelName, GrossRecordSchema,
   GrossTaskModelName, GrossTaskSchema,
@@ -13,11 +16,14 @@ import { Phase5GrossingService } from './phase5-grossing.service';
 @Module({
   imports: [
     AuditModule,
+    BlocksModule,
     MongooseModule.forFeature([
       { name: GrossTemplateModelName, schema: GrossTemplateSchema },
       { name: GrossRecordModelName, schema: GrossRecordSchema },
       { name: GrossPhotoModelName, schema: GrossPhotoSchema },
       { name: GrossTaskModelName, schema: GrossTaskSchema },
+      { name: GrossEditModelName, schema: GrossEditSchema },
+      { name: GrossLabelQueueModelName, schema: GrossLabelQueueSchema },
     ]),
   ],
   controllers: [Phase5GrossingController],

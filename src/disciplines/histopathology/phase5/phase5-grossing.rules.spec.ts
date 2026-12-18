@@ -1,4 +1,4 @@
-import { buildSpecialHandlingTasks, buildTemplateSnapshot, missingGrossFields } from './phase5-grossing.rules';
+import { buildSpecialHandlingTasks, buildTemplateSnapshot, missingGrossFields, validateMeasurements } from './phase5-grossing.rules';
 import { SEED_GROSS_TEMPLATES } from './phase5-grossing.seed';
 
 const template = {
@@ -10,6 +10,13 @@ const template = {
 };
 
 describe('grossing module rules', () => {
+  it('validates measurements as numbers with units', () => {
+    const schema = { dimensions: [{ key: 'length', unit: 'mm' }], weight: { key: 'weight', unit: 'g' } };
+    expect(validateMeasurements(schema, { measurements: { length: { value: '15', unit: 'mm' }, weight: { value: 30, unit: 'g' } } })).toContain('length: value must be a finite number');
+    expect(validateMeasurements(schema, { measurements: { length: { value: 15, unit: 'cm' }, weight: { value: 30, unit: 'g' } } })).toContain('length: unit must be mm');
+    expect(validateMeasurements(schema, { measurements: { length: { value: 15, unit: 'mm' }, weight: { value: 30, unit: 'g' } } })).toEqual([]);
+  });
+
   it('ships seeded gross templates with cassette keys', () => {
     expect(SEED_GROSS_TEMPLATES.length).toBeGreaterThan(15);
     expect(SEED_GROSS_TEMPLATES.every((template) => Boolean(template.cassetteKey))).toBe(true);

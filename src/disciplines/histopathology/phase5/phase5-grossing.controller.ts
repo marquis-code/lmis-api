@@ -27,5 +27,9 @@ export class Phase5GrossingController {
   @Post('gross-records/:id/complete') @Roles(...H) complete(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.completeRecord(id, body, user.id); }
   @Post('gross-records/:id/dictation') @Roles(...H) dictation(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.setDictation(id, body, user.id); }
   @Post('gross-records/:id/dictation/review') @Roles('PATHOLOGIST', 'LAB_ADMIN', 'SUPER_ADMIN') review(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.reviewDictation(id, body, user.id); }
+  @Post('gross-records/:id/sign-out')
+  @Roles('PATHOLOGIST', 'LAB_ADMIN', 'SUPER_ADMIN')
+  signOut(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) { return this.grossing.signOutRecord(id, user.id); }
+
   @Post('gross-records/:id/photos') @Roles(...H) photo(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.attachPhoto(id, body, user.id); }
 }

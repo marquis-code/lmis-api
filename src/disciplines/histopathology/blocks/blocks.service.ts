@@ -65,7 +65,7 @@ export class BlocksService {
       const created: BlockEntity[] = [];
       for (let index = 0; index < dto.blockCount; index += 1) {
         const blockNumber = existingCount + index + 1;
-        const label = blockLabel(specimen.sequence, blockNumber);
+        const label = dto.blockLabels?.[index]?.trim().toUpperCase() || blockLabel(specimen.sequence, blockNumber);
         const block = new this.blockModel({
           caseId: caseDoc._id,
           specimenId: specimen._id,

@@ -3,17 +3,21 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuditService } from '../../../core/audit/audit.service';
 import {
+  GrossEditModelName,
+  GrossLabelQueueModelName,
   GrossPhotoModelName,
   GrossRecordModelName,
   GrossTaskModelName,
   GrossTemplateModelName,
 } from './phase5-grossing.schema';
+import { BlocksService } from '../blocks/blocks.service';
 import {
   buildSpecialHandlingTasks,
   buildTemplateSnapshot,
   missingGrossFields,
+  validateMeasurements,
 } from './phase5-grossing.rules';
-import { SEED_GROSS_TEMPLATES } from './phase5-grossing.seed';
+import { DEFAULT_MEASUREMENT_SCHEMA, SEED_GROSS_TEMPLATES } from './phase5-grossing.seed';
 
 @Injectable()
 export class Phase5GrossingService {
@@ -22,6 +26,9 @@ export class Phase5GrossingService {
     @InjectModel(GrossRecordModelName) private readonly recordModel: Model<any>,
     @InjectModel(GrossPhotoModelName) private readonly photoModel: Model<any>,
     @InjectModel(GrossTaskModelName) private readonly taskModel: Model<any>,
+    @InjectModel(GrossEditModelName) private readonly editModel: Model<any>,
+    @InjectModel(GrossLabelQueueModelName) private readonly labelQueueModel: Model<any>,
+    private readonly blocks: BlocksService,
     private readonly audit: AuditService,
   ) {}
 
@@ -33,7 +40,7 @@ export class Phase5GrossingService {
     for (const seed of SEED_GROSS_TEMPLATES) {
       const exists = await this.templateModel.findOne({ code: seed.code }).exec();
       if (exists) continue;
-      await this.templateModel.create({ ...seed, version: 1, status: 'DRAFT', sourceReference: 'SEED', changeReason: 'Seed gross template', approvedBy: null, approvedAt: null });
+      await this.templateModel.create({ ...seed, measurementSchema: (seed as any).measurementSchema ?? DEFAULT_MEASUREMENT_SCHEMA, version: 1, status: 'DRAFT', sourceReference: 'SEED', changeReason: 'Seed gross template', approvedBy: null, approvedAt: null });
       created += 1;
     }
     return { created };
@@ -121,36 +128,80 @@ export class Phase5GrossingService {
   async updateRecord(id: string, body: Record<string, unknown>, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
-    if (row.status === 'COMPLETE') throw new ConflictException('A completed gross record cannot be edited; use addendum/correction process.');
+    if (row.signedOutAt) throw new ConflictException('A signed-out gross record is locked; submit an addendum instead.');
     const before = { data: row.data, grossDescription: row.grossDescription, blockLabels: row.blockLabels, blockCount: row.blockCount };
-    if (body.data !== undefined) row.data = body.data;
-    if (body.grossDescription !== undefined) row.grossDescription = body.grossDescription;
-    if (body.blockLabels !== undefined) row.blockLabels = body.blockLabels;
-    if (body.blockCount !== undefined) row.blockCount = body.blockCount;
-    if (body.dictation !== undefined) row.dictation = body.dictation;
+    const edits: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
+    for (const field of ['data', 'grossDescription', 'blockLabels', 'blockCount', 'dictation'] as const) {
+      if (body[field] !== undefined && JSON.stringify((row as any)[field]) !== JSON.stringify(body[field])) {
+        edits.push({ field, oldValue: (row as any)[field], newValue: body[field] });
+        (row as any)[field] = body[field];
+      }
+    }
     row.updatedBy = userId ? new Types.ObjectId(userId) : null;
     await row.save();
-    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), before, after: { data: row.data, grossDescription: row.grossDescription, blockLabels: row.blockLabels, blockCount: row.blockCount }, metadata: { actor: userId } });
+    if (edits.length > 0) {
+      await this.editModel.insertMany(edits.map((edit) => ({ grossRecordId: row._id, action: 'UPDATE', ...edit, changedBy: userId ? new Types.ObjectId(userId) : null })));
+    }
+    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), before, after: { data: row.data, grossDescription: row.grossDescription, blockLabels: row.blockLabels, blockCount: row.blockCount }, metadata: { actor: userId, edits: edits.map((edit) => edit.field) } });
     return row;
   }
 
   async completeRecord(id: string, body: Record<string, unknown>, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
-    const missing = missingGrossFields(row.templateSnapshot, row.data ?? {}, body.grossDescription ?? row.grossDescription);
-    if (missing.length > 0) throw new ConflictException(`Cannot complete gross record. Missing required fields: ${missing.join(', ')}.`);
+    if (row.signedOutAt) throw new ConflictException('A signed-out gross record is locked; submit an addendum instead.');
+    if (row.status === 'COMPLETE') throw new ConflictException('This gross record is already complete.');
+    const grossDescription = body.grossDescription ?? row.grossDescription;
+    const missing = missingGrossFields(row.templateSnapshot, row.data ?? {}, grossDescription);
+    const measurementErrors = validateMeasurements(row.templateSnapshot?.measurementSchema, row.data ?? {});
+    if (missing.length > 0 || measurementErrors.length > 0) {
+      throw new ConflictException(`Cannot complete gross record. ${[...missing, ...measurementErrors].join(' ')}`);
+    }
+    if (row.templateSnapshot?.photoRequired && (row.images?.length ?? 0) === 0) {
+      throw new ConflictException('This gross template requires at least one photo before completion.');
+    }
     const before = { status: row.status };
+    const blockCount = row.blockCount ?? row.blockLabels?.length ?? 1;
+    const createdBlocks = await this.blocks.gross({
+      specimenId: row.specimenId.toString(),
+      grossDescription: (grossDescription ?? 'Gross examination recorded').trim(),
+      blockCount,
+      blockLabels: row.blockLabels,
+      blockDescriptions: row.blockLabels?.map(() => grossDescription ?? 'Gross examination recorded'),
+    } as never);
+    row.blockIds = createdBlocks.map((block) => new Types.ObjectId(block.id));
     row.status = 'COMPLETE';
     row.completedBy = userId ? new Types.ObjectId(userId) : null;
     row.completedAt = new Date();
     await row.save();
-    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), before, after: { status: 'COMPLETE' }, metadata: { actor: userId, action: 'COMPLETE' } });
+    await this.labelQueueModel.insertMany(createdBlocks.map((block) => ({
+      grossRecordId: row._id,
+      blockId: new Types.ObjectId(block.id),
+      caseId: row.caseId,
+      label: block.label,
+      barcode: block.barcode,
+      status: 'PENDING',
+    })));
+    await this.editModel.insertMany([{ grossRecordId: row._id, action: 'COMPLETE', field: 'status', oldValue: 'DRAFT', newValue: 'COMPLETE', changedBy: userId ? new Types.ObjectId(userId) : null }]);
+    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), before, after: { status: 'COMPLETE', blockIds: row.blockIds.map((id: Types.ObjectId) => id.toString()) }, metadata: { actor: userId, action: 'COMPLETE' } });
+    return row;
+  }
+
+  async signOutRecord(id: string, userId: string | null) {
+    const row = await this.recordModel.findById(this.oid(id)).exec();
+    if (!row) throw new NotFoundException('Gross record not found.');
+    row.signedOutAt = new Date();
+    row.signedOutBy = userId ? new Types.ObjectId(userId) : null;
+    await row.save();
+    await this.editModel.insertMany([{ grossRecordId: row._id, action: 'SIGN_OUT', field: 'signedOutAt', oldValue: null, newValue: row.signedOutAt, changedBy: userId ? new Types.ObjectId(userId) : null }]);
+    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), after: { signedOutAt: row.signedOutAt }, metadata: { actor: userId, action: 'SIGN_OUT' } });
     return row;
   }
 
   async setDictation(id: string, body: Record<string, unknown>, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
+    if (row.signedOutAt) throw new ConflictException('A signed-out gross record is locked; submit an addendum instead.');
     row.dictation = { ...(row.dictation ?? {}), transcript: body.transcript ?? null, dictatedBy: userId ? new Types.ObjectId(userId) : null, dictatedAt: new Date() };
     row.updatedBy = userId ? new Types.ObjectId(userId) : null;
     await row.save();
@@ -161,6 +212,7 @@ export class Phase5GrossingService {
   async reviewDictation(id: string, body: Record<string, unknown>, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
+    if (row.signedOutAt) throw new ConflictException('A signed-out gross record is locked; submit an addendum instead.');
     row.dictation = { ...(row.dictation ?? {}), reviewedBy: userId ? new Types.ObjectId(userId) : null, reviewedAt: new Date() };
     if (body.transcript !== undefined) row.dictation.transcript = body.transcript;
     await row.save();
@@ -171,6 +223,7 @@ export class Phase5GrossingService {
   async attachPhoto(id: string, body: Record<string, unknown>, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
+    if (row.signedOutAt) throw new ConflictException('A signed-out gross record is locked; submit an addendum instead.');
     if (!body.storageKey) throw new BadRequestException('storageKey is required.');
     const photo = await this.photoModel.create({ grossRecordId: row._id, fileId: body.fileId ?? null, storageKey: body.storageKey, caption: body.caption ?? null, mimeType: body.mimeType ?? null, checksum: body.checksum ?? null, position: body.position ?? (row.images?.length ?? 0), uploadedBy: userId ? new Types.ObjectId(userId) : null });
     row.images = [...(row.images ?? []), { id: photo._id.toString(), storageKey: photo.storageKey, caption: photo.caption }];
