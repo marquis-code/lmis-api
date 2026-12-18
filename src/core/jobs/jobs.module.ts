@@ -8,6 +8,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { JobsController } from './jobs.controller';
 import { JobsService } from './jobs.service';
 import { TatCheckService } from './tat-check.service';
+import { TimedCollectionCheckService } from './timed-collection-check.service';
+import { TimedCollectionModelName, TimedCollectionSchema } from '../../disciplines/chemistry/phase3/chemistry-phase3.schema';
 
 @Module({
   imports: [
@@ -17,10 +19,11 @@ import { TatCheckService } from './tat-check.service';
       { name: LabModelName, schema: LabSchema },
       { name: CaseModelName, schema: CaseSchema },
       { name: NotificationModelName, schema: NotificationSchema },
+      { name: TimedCollectionModelName, schema: TimedCollectionSchema },
     ]),
   ],
   controllers: [JobsController],
-  providers: [JobsService, TatCheckService],
+  providers: [JobsService, TatCheckService, TimedCollectionCheckService],
   exports: [JobsService, TatCheckService],
 })
 export class JobsModule {}

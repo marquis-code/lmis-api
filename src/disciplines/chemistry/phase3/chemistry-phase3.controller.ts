@@ -98,6 +98,12 @@ export class ChemistryPhase3Controller {
     return this.chemistry.createLotChange(body, user.id);
   }
 
+  @Post('reagent-lot-changes/:id/verify')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'SCIENTIST')
+  verifyLotChange(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) {
+    return this.chemistry.verifyLotChange(id, body, user.id);
+  }
+
   @Get('urinalysis/imports')
   @Roles(...CLINICAL_ROLES)
   urinalysisImports() { return this.chemistry.urinalysisImports(); }

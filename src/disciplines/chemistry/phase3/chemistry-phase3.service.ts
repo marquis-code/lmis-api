@@ -262,6 +262,23 @@ export class ChemistryPhase3Service {
   }
 
   async lotChanges() { return this.lotChangeModel.find({}).sort({ createdAt: -1 }).limit(200).exec(); }
+  async verifyLotChange(id: string, body: Record<string, unknown>, userId: string | null) {
+    const row = await this.lotChangeModel
+      .findByIdAndUpdate(
+        this.oid(id),
+        {
+          verificationMethod: body.verificationMethod ?? null,
+          verificationResult: body.verificationResult ?? 'ACCEPTED',
+          verifiedBy: userId ? new Types.ObjectId(userId) : null,
+          approvedBy: body.approved ? (userId ? new Types.ObjectId(userId) : null) : null,
+          approvedAt: body.approved ? new Date() : null,
+        },
+        { new: true },
+      )
+      .exec();
+    if (!row) throw new NotFoundException('Reagent lot change not found.');
+    return row;
+  }
   async createLotChange(body: Record<string, unknown>, userId: string | null) {
     if (!body.testCode) throw new BadRequestException('testCode is required.');
     return this.lotChangeModel.create({

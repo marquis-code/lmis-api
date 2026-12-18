@@ -9,6 +9,7 @@ import {
 } from '../notifications/notification.service';
 import { InventoryService } from '../../extensions/inventory/inventory.service';
 import { TatCheckService } from './tat-check.service';
+import { TimedCollectionCheckService } from './timed-collection-check.service';
 import { ReportPortRegistry } from '../reports/report-ports';
 
 function redisConnection(url: string): ConnectionOptions {
@@ -49,6 +50,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     private readonly tatCheck: TatCheckService,
     private readonly notifications: NotificationService,
     private readonly inventory: InventoryService,
+    private readonly timedCollections: TimedCollectionCheckService,
   ) {
     this.enabled = config.get<boolean>('QUEUES_ENABLED') ?? true;
   }
@@ -102,6 +104,10 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
           const count = await this.inventory.runExpiryChecks();
           this.logger.log(`Inventory expiry check completed; ${count} lots expired.`);
         }
+        if (job.name === 'timed-collection-check') {
+          const count = await this.timedCollections.runAllLabs();
+          this.logger.log(`Timed-collection check completed; ${count} collections marked overdue.`);
+        }
       },
       { connection, concurrency: 1 },
     );
@@ -123,6 +129,16 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       )
       .catch((error: unknown) => {
         this.logger.error({ err: error }, 'Could not register the recurring TAT check.');
+      });
+
+    void this.maintenanceQueue
+      .upsertJobScheduler(
+        'timed-collection-check-5m',
+        { every: 5 * 60 * 1_000 },
+        { name: 'timed-collection-check', data: {} },
+      )
+      .catch((error: unknown) => {
+        this.logger.error({ err: error }, 'Could not register the timed-collection check.');
       });
 
     void this.maintenanceQueue
