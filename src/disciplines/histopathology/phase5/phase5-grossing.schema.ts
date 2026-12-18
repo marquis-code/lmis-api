@@ -63,6 +63,7 @@ export const GrossRecordSchema = new Schema(
     signedOutAt: { type: Date, default: null },
     signedOutBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     blockIds: { type: [Schema.Types.ObjectId], default: [] },
+    addenda: { type: [Object], default: [] },
   },
   baseSchemaOptions('histopathology_gross_records'),
 );
@@ -99,6 +100,7 @@ export const GrossTaskSchema = new Schema(
     signedOutAt: { type: Date, default: null },
     signedOutBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     blockIds: { type: [Schema.Types.ObjectId], default: [] },
+    addenda: { type: [Object], default: [] },
   },
   baseSchemaOptions('histopathology_gross_tasks'),
 );

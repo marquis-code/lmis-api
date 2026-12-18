@@ -31,5 +31,9 @@ export class Phase5GrossingController {
   @Roles('PATHOLOGIST', 'LAB_ADMIN', 'SUPER_ADMIN')
   signOut(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) { return this.grossing.signOutRecord(id, user.id); }
 
+  @Post('gross-records/:id/addendum')
+  @Roles('PATHOLOGIST', 'LAB_ADMIN', 'SUPER_ADMIN')
+  addendum(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.addendumRecord(id, body, user.id); }
+
   @Post('gross-records/:id/photos') @Roles(...H) photo(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.grossing.attachPhoto(id, body, user.id); }
 }

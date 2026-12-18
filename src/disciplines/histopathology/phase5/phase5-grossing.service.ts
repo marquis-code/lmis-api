@@ -187,6 +187,18 @@ export class Phase5GrossingService {
     return row;
   }
 
+  async addendumRecord(id: string, body: Record<string, unknown>, userId: string | null) {
+    const row = await this.recordModel.findById(this.oid(id)).exec();
+    if (!row) throw new NotFoundException('Gross record not found.');
+    if (!row.signedOutAt) throw new ConflictException('An addendum is only needed after sign-out; edit the record before sign-out.');
+    if (!body.text || String(body.text).trim().length === 0) throw new BadRequestException('Addendum text is required.');
+    row.addenda = [...(row.addenda ?? []), { text: String(body.text).trim(), addedBy: userId ? new Types.ObjectId(userId) : null, addedAt: new Date() }];
+    await row.save();
+    await this.editModel.insertMany([{ grossRecordId: row._id, action: 'ADDENDUM', field: 'addenda', oldValue: null, newValue: body.text, changedBy: userId ? new Types.ObjectId(userId) : null }]);
+    await this.audit.record({ action: 'UPDATE', entityType: 'HistopathologyGrossRecord', entityId: row._id.toString(), after: { addendum: body.text }, metadata: { actor: userId, action: 'ADDENDUM' } });
+    return row;
+  }
+
   async signOutRecord(id: string, userId: string | null) {
     const row = await this.recordModel.findById(this.oid(id)).exec();
     if (!row) throw new NotFoundException('Gross record not found.');
