@@ -36,7 +36,12 @@ export class BloodBankService {
   async deferrals(donorId: string) { return this.deferralModel.find({ donorId: this.oid(donorId) }).sort({ fromAt: -1 }).exec(); }
   async createDeferral(donorId: string, body: Record<string, unknown>, userId: string | null) {
     if (!body.reason) throw new BadRequestException('reason is required.');
-    return this.deferralModel.create({ donorId: this.oid(donorId), reason: body.reason, fromAt: body.fromAt ? new Date(String(body.fromAt)) : new Date(), toAt: body.toAt ? new Date(String(body.toAt)) : null, permanent: body.permanent ?? false, deferredBy: userId ? new Types.ObjectId(userId) : null, notes: body.notes ?? null });
+    const donor = await this.donorModel.findById(this.oid(donorId)).exec();
+    if (!donor) throw new NotFoundException('Donor not found.');
+    const deferral = await this.deferralModel.create({ donorId: donor._id, reason: body.reason, fromAt: body.fromAt ? new Date(String(body.fromAt)) : new Date(), toAt: body.toAt ? new Date(String(body.toAt)) : null, permanent: body.permanent ?? false, deferredBy: userId ? new Types.ObjectId(userId) : null, notes: body.notes ?? null });
+    donor.status = 'DEFERRED';
+    await donor.save();
+    return deferral;
   }
   async donations() { return this.donationModel.find({}).sort({ donatedAt: -1 }).limit(200).exec(); }
   async createDonation(body: Record<string, unknown>, userId: string | null) {
@@ -72,7 +77,15 @@ export class BloodBankService {
   async screenings(donationId: string) { return this.screeningModel.find({ donationId: this.oid(donationId) }).exec(); }
   async createScreening(donationId: string, body: Record<string, unknown>, userId: string | null) {
     if (!body.marker) throw new BadRequestException('marker is required.');
-    return this.screeningModel.create({ donationId: this.oid(donationId), marker: body.marker, method: body.method ?? null, result: body.result ?? null, reactive: Boolean(body.reactive), performedBy: userId ? new Types.ObjectId(userId) : null, performedAt: new Date(), notes: body.notes ?? null });
+    const donation = await this.donationModel.findById(this.oid(donationId)).exec();
+    if (!donation) throw new NotFoundException('Donation not found.');
+    const screening = await this.screeningModel.create({ donationId: donation._id, marker: body.marker, method: body.method ?? null, result: body.result ?? null, reactive: Boolean(body.reactive), performedBy: userId ? new Types.ObjectId(userId) : null, performedAt: new Date(), notes: body.notes ?? null });
+    if (screening.reactive) {
+      donation.status = 'QUARANTINED';
+      await donation.save();
+      await this.unitModel.updateMany({ donationId: donation._id }, { $set: { status: 'QUARANTINE' } }).exec();
+    }
+    return screening;
   }
   async units() { return this.unitModel.find({}).sort({ effectiveExpiryAt: 1 }).limit(300).exec(); }
   async createUnit(body: Record<string, unknown>) {
