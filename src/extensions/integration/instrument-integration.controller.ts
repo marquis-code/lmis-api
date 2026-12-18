@@ -22,6 +22,24 @@ export class InstrumentIntegrationController {
     return this.integration.submitResults(labCode, payload);
   }
 
+  @Post('adt')
+  adt(
+    @Headers('x-lab-code') labCode: string,
+    @Body()
+    payload: {
+      idempotencyKey: string;
+      patient?: {
+        mrn?: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
+        sex?: string | null;
+        dateOfBirth?: string | null;
+      };
+    },
+  ) {
+    return this.integration.submitAdt(labCode, payload);
+  }
+
   @Post('heartbeat')
   heartbeat(@Headers('x-lab-code') labCode: string, @Body() body: { profileId?: string }) {
     return { accepted: true, labCode: labCode.toUpperCase(), profileId: body?.profileId ?? null, timestamp: new Date().toISOString() };

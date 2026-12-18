@@ -11,6 +11,7 @@ import { runWithTenant } from '../../common/context/tenant-context';
 import { CaseModelName, type CaseEntity } from '../../core/cases/case.schema';
 import { LabModelName, type LabEntity } from '../../core/labs/lab.schema';
 import { PatientModelName, type PatientEntity } from '../../core/patients/patient.schema';
+import { PatientsService } from '../../core/patients/patients.service';
 import { ResultSetModelName, type ResultSetEntity } from '../../core/results/result.schema';
 import { ResultsService } from '../../core/results/results.service';
 import { SpecimenModelName, type SpecimenEntity } from '../../core/specimens/specimen.schema';
@@ -46,6 +47,7 @@ export class InstrumentIntegrationService {
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
     @InjectModel(ResultSetModelName) private readonly resultModel: Model<ResultSetEntity>,
     private readonly results: ResultsService,
+    private readonly patients: PatientsService,
     private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -164,6 +166,64 @@ export class InstrumentIntegrationService {
           status: updated.status,
           critical: updated.critical,
         };
+      }),
+    );
+    return { ...result.value, duplicate: result.duplicate };
+  }
+
+  async submitAdt(labCode: string, payload: {
+    idempotencyKey: string;
+    patient?: {
+      mrn?: string | null;
+      firstName?: string | null;
+      lastName?: string | null;
+      sex?: string | null;
+      dateOfBirth?: string | null;
+    };
+  }) {
+    if (!payload.idempotencyKey) throw new BadRequestException('idempotencyKey is required.');
+    const patient = payload.patient;
+    if (!patient?.mrn) throw new BadRequestException('ADT patient.mrn is required.');
+    if (!patient.firstName || !patient.lastName) {
+      throw new BadRequestException('ADT patient first and last names are required.');
+    }
+    const lab = await this.lab(labCode);
+    const actor = await this.integrationActor(lab, null);
+    const key = `instrument:adt:${lab._id.toString()}:${payload.idempotencyKey}`;
+    const result = await this.idempotency.run(key, this.idempotency.hash(payload), 'instrument-integration-adt', () =>
+      runWithTenant({ labId: lab._id.toString() }, async () => {
+        const existing = await this.patientModel
+          .findOne({ mrn: patient.mrn!.trim().toUpperCase() })
+          .exec();
+        if (existing) {
+          return {
+            accepted: true,
+            created: false,
+            patientId: existing._id.toString(),
+            mrn: existing.mrn,
+          };
+        }
+        const sexMap: Record<string, 'MALE' | 'FEMALE' | 'OTHER' | 'UNKNOWN'> = {
+          M: 'MALE',
+          F: 'FEMALE',
+          O: 'OTHER',
+          U: 'UNKNOWN',
+          MALE: 'MALE',
+          FEMALE: 'FEMALE',
+          OTHER: 'OTHER',
+          UNKNOWN: 'UNKNOWN',
+        };
+        const created = await this.patients.create(
+          {
+            mrn: patient.mrn!.trim().toUpperCase(),
+            firstName: patient.firstName!.trim(),
+            lastName: patient.lastName!.trim(),
+            sex: sexMap[(patient.sex ?? 'UNKNOWN').toUpperCase()] ?? 'UNKNOWN',
+            ...(patient.dateOfBirth ? { dateOfBirth: patient.dateOfBirth } : {}),
+          },
+          actor,
+        );
+        return { accepted: true, created: true, patientId: created.id, mrn: created.mrn };
       }),
     );
     return { ...result.value, duplicate: result.duplicate };
