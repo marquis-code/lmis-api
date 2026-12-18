@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { CALCULATORS } from './calculators';
 import { runCalculator, type CalculatorInputs } from './calculator-functions';
 import { evaluateSerumIndices } from './serum-index';
+import { resolveBackupProfile } from './backup-route';
 import {
   AnalyzerOutageModelName,
   AnalyzerRouteModelName,
@@ -345,6 +346,25 @@ export class ChemistryPhase3Service {
   }
 
   async routes() { return this.routeModel.find({}).sort({ createdAt: -1 }).exec(); }
+  async resolveRoute(primaryProfileId: string, testCode: string) {
+    if (!primaryProfileId || !testCode) throw new BadRequestException('primaryProfileId and testCode are required.');
+    const [routes, outages] = await Promise.all([
+      this.routeModel.find({}).exec(),
+      this.outageModel.find({}).exec(),
+    ]);
+    const backup = resolveBackupProfile(
+      primaryProfileId,
+      testCode,
+      routes.map((route: any) => ({
+        primaryProfileId: route.primaryProfileId,
+        backupProfileId: route.backupProfileId,
+        testCodes: route.testCodes ?? [],
+        active: route.active,
+      })),
+      outages.map((outage: any) => ({ profileId: outage.profileId, status: outage.status })),
+    );
+    return { primaryProfileId, testCode: testCode.toUpperCase(), backupProfileId: backup };
+  }
   async createRoute(body: Record<string, unknown>, userId: string | null) {
     if (!body.primaryProfileId || !body.backupProfileId) throw new BadRequestException('primaryProfileId and backupProfileId are required.');
     return this.routeModel.create({ primaryProfileId: body.primaryProfileId, backupProfileId: body.backupProfileId, testCodes: body.testCodes ?? [], active: body.active ?? true, effectiveFrom: body.effectiveFrom ? new Date(String(body.effectiveFrom)) : null, createdBy: userId ? new Types.ObjectId(userId) : null });

@@ -164,6 +164,12 @@ export class ChemistryPhase3Controller {
   @Roles(...CLINICAL_ROLES)
   routes() { return this.chemistry.routes(); }
 
+  @Get('analyzer-routes/resolve')
+  @Roles(...CLINICAL_ROLES)
+  resolveRoute(@Query('primaryProfileId') primaryProfileId: string, @Query('testCode') testCode: string) {
+    return this.chemistry.resolveRoute(primaryProfileId, testCode);
+  }
+
   @Post('analyzer-routes')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN')
   createRoute(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) {
