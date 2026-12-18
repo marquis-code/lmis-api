@@ -28,6 +28,7 @@ import { PreanalyticsModule } from './core/preanalytics/preanalytics.module';
 import { MicrobiologyModule } from './disciplines/microbiology/microbiology.module';
 import { QualityModule } from './core/quality/quality.module';
 import { InstrumentsModule } from './extensions/instruments/instruments.module';
+import { InstrumentIntegrationModule } from './extensions/integration/instrument-integration.module';
 import { PlatformModule } from './core/platform/platform.module';
 import { LeadsModule } from './core/leads/leads.module';
 import { DisciplineRegistryModule } from './core/discipline/discipline.module';
@@ -139,6 +140,7 @@ import { WsiModule } from './extensions/wsi/wsi.module';
     MicrobiologyModule,
     QualityModule,
     InstrumentsModule,
+    InstrumentIntegrationModule,
     PlatformModule,
     LeadsModule,
     ResultsModule,

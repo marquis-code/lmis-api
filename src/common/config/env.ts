@@ -68,6 +68,7 @@ const envSchema = z
     // Phase 3 — interoperability
     FHIR_ENABLED: boolFromEnv('true'),
     HL7_ENABLED: boolFromEnv('false'),
+    INSTRUMENT_GATEWAY_API_KEY: z.string().min(8).optional(),
     HL7_MLLP_PORT: z.coerce.number().int().min(1).max(65_535).default(2575),
     HL7_LAB_CODE: z.string().min(2).max(32).default('LAGOS'),
     HL7_ALLOWED_IPS: z.string().optional(),
