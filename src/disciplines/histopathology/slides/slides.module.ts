@@ -6,6 +6,7 @@ import { CustodyModule } from '../../../core/custody/custody.module';
 import { SlideModelName, SlideSchema } from './slide.schema';
 import { SlidesController } from './slides.controller';
 import { SlidesService } from './slides.service';
+import { Phase5BlockStateService } from '../phase5/phase5-block-state.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { SlidesService } from './slides.service';
     CustodyModule,
   ],
   controllers: [SlidesController],
-  providers: [SlidesService],
+  providers: [SlidesService, Phase5BlockStateService],
   exports: [SlidesService],
 })
 export class SlidesModule {}

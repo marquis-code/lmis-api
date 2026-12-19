@@ -170,6 +170,10 @@ export class UsersService {
   }
 
   async unlockSignOut(id: string, actor: AuthenticatedUser, reason: string): Promise<{ success: true }> {
+    if (actor.role !== 'LAB_ADMIN' && actor.role !== 'SUPER_ADMIN') {
+      await this.audit.record({ action: 'UPDATE', entityType: 'User', entityId: id, metadata: { signOutUnlockFailed: true, reason: 'role', actor: actor.email } });
+      throw new ForbiddenException('Only an administrator can unlock sign-out.');
+    }
     const user = await this.userModel.findById(id).exec();
     if (!user) throw new NotFoundException('User not found.');
     if (!reason?.trim()) {

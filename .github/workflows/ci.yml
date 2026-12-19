@@ -33,6 +33,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --dir shared build
       - run: pnpm build
+      - name: Block status write guard
+        run: ./scripts/check-block-status-writes.sh
       - run: pnpm test --runInBand
       - name: Phase 5 HTTP tests (real MongoDB)
         run: |

@@ -82,7 +82,6 @@ export class ReportsController {
   }
 
   @Post(':id/sign-out')
-  @Roles('PATHOLOGIST', 'SUPER_ADMIN')
   @ApiOperation({
     summary: 'Validate required fields, sign out and lock the report',
     description:

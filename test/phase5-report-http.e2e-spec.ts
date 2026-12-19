@@ -29,6 +29,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
   let pathB: Types.ObjectId;
   let noCredA: Types.ObjectId;
   let adminA: Types.ObjectId;
+  let techA: Types.ObjectId;
   let checklistId: Types.ObjectId;
   let protocolContent: ProtocolContent;
   let protocolA: Types.ObjectId;
@@ -36,6 +37,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
   let tokenB: string;
   let tokenNoCred: string;
   let tokenAdmin: string;
+  let tokenTech: string;
   let caseCounter = 0;
   const tmpRoot = path.resolve(process.cwd(), '.phase5-http-tmp');
   const uri = process.env.MONGODB_TEST_URI ?? 'mongodb://127.0.0.1:27017/histo_phase5_http?replicaSet=rs0&directConnection=true';
@@ -82,7 +84,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
 
   async function seed() {
     labA = new Types.ObjectId(); labB = new Types.ObjectId();
-    pathA = new Types.ObjectId(); pathB = new Types.ObjectId(); noCredA = new Types.ObjectId(); adminA = new Types.ObjectId();
+    pathA = new Types.ObjectId(); pathB = new Types.ObjectId(); noCredA = new Types.ObjectId(); adminA = new Types.ObjectId(); techA = new Types.ObjectId();
     const now = new Date();
     const passwordHash = await hashPassword(PASSWORD);
     const pinHash = await hashPassword(PIN);
@@ -96,7 +98,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
       _id: id, labId, name: email, email, phone: null, passwordHash, pinHash: id.equals(pathA) ? pinHash : null, role: 'PATHOLOGIST', subspecialties: ['Breast'], disciplines: ['HISTOPATHOLOGY'], active: true, refreshTokenHash: null, lastLoginAt: null, createdAt: now, updatedAt: now, ...opts,
     });
     await connection.collection('users').insertMany([
-      user(pathA, labA, `path-a-${unique}@test.local`), user(pathB, labB, `path-b-${unique}@test.local`), user(noCredA, labA, `path-nocred-${unique}@test.local`), user(adminA, labA, `admin-${unique}@test.local`, { role: 'LAB_ADMIN' }),
+      user(pathA, labA, `path-a-${unique}@test.local`), user(pathB, labB, `path-b-${unique}@test.local`), user(noCredA, labA, `path-nocred-${unique}@test.local`), user(adminA, labA, `admin-${unique}@test.local`, { role: 'LAB_ADMIN' }), user(techA, labA, `tech-${unique}@test.local`, { role: 'TECHNOLOGIST' }),
     ]);
     await connection.collection('histopathology_credentials').insertMany([
       { _id: new Types.ObjectId(), labId: labA, userId: pathA, credentialType: 'MDCN', credentialNumber: 'MDCN-1', issuingBody: 'MDCN', expiresAt: new Date(Date.now() + 86400000), competencyAssessedAt: now, competencyExpiresAt: new Date(Date.now() + 86400000), active: true, createdAt: now, updatedAt: now },
@@ -114,6 +116,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     tokenB = await login('P5B', `path-b-${unique}@test.local`);
     tokenNoCred = await login('P5A', `path-nocred-${unique}@test.local`);
     tokenAdmin = await login('P5A', `admin-${unique}@test.local`);
+    tokenTech = await login('P5A', `tech-${unique}@test.local`);
   }
 
   async function login(labCode: string, email: string): Promise<string> {
@@ -211,6 +214,12 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     await request(http).get(`/api/histopathology/gross-records/${grossId}`).set(auth(tokenB)).expect(404);
     await request(http).post(`/api/histopathology/gross-records/${grossId}/complete`).set(auth(tokenB)).send({}).expect(404);
     await request(http).post(`/api/histopathology/gross-records/${grossId}/complete`).set(auth(tokenA)).send({}).expect(201);
+    const grossAfter = await connection.collection('histopathology_gross_records').findOne({ _id: new Types.ObjectId(grossId) });
+    expect(grossAfter?.blockIds?.length).toBe(3);
+    const run = await request(http).post('/api/histopathology/processing-runs').set(auth(tokenA)).send({ blockIds: grossAfter?.blockIds?.map((id: Types.ObjectId) => id.toString()) }).expect(201);
+    await request(http).post(`/api/histopathology/processing-runs/${run.body.id}/start`).set(auth(tokenA)).expect(201);
+    const blockedBarcode = await connection.collection('blocks').findOne({ _id: grossAfter?.blockIds?.[0] });
+    await request(http).post('/api/custody/scan').set(auth(tokenTech)).send({ barcode: blockedBarcode?.barcode, station: 'EMBEDDING' }).expect(409);
     const blocks = await connection.collection('blocks').find({ caseId: new Types.ObjectId(caseId) }).sort({ blockNumber: 1 }).toArray();
     expect(blocks.map((block) => block.label)).toEqual(['A1', 'A2', 'B1']);
     const queue = await connection.collection('histopathology_gross_label_queue').find({ grossRecordId: new Types.ObjectId(grossId) }).toArray();
@@ -239,7 +248,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     expect(user?.signOutLockedUntil).toBeInstanceOf(Date);
     const failedAudits = await connection.collection('audit_logs').find({ action: 'SIGN_OUT', entityId: report, 'after.status': 'FAILED' }).toArray();
     expect(failedAudits.length).toBeGreaterThanOrEqual(5);
-    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenB)).expect(403);
+    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenB)).send({ reason: 'x' }).expect(403);
     await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).send({}).expect(400);
     await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).send({ reason: 'Verified identity and cleared lock.' }).expect(201);
     const unlocked = await connection.collection('users').findOne({ _id: pathA });

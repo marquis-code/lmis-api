@@ -30,6 +30,7 @@ import { PatientModelName, type PatientEntity } from '../../../core/patients/pat
 import { SlideModelName, type SlideEntity } from '../slides/slide.schema';
 import { SpecimenModelName, type SpecimenEntity } from '../../../core/specimens/specimen.schema';
 import { BarcodeResolverService, type BarcodeMatch } from './barcode-resolver.service';
+import { Phase5BlockStateService } from '../phase5/phase5-block-state.service';
 import { CaseWorkflowService } from '../../../core/custody/case-workflow.service';
 import { CustodyService } from '../../../core/custody/custody.service';
 import type { ScanDto } from '../../../core/custody/dto/scan.dto';
@@ -53,6 +54,7 @@ export class ScanService {
     private readonly custody: CustodyService,
     private readonly workflow: CaseWorkflowService,
     private readonly audit: AuditService,
+    private readonly blockState: Phase5BlockStateService,
   ) {}
 
   async scan(input: ScanDto): Promise<ScanResponse> {
@@ -251,10 +253,14 @@ export class ScanService {
 
     if (match.entityType === 'BLOCK') {
       update.lastEventAt = now;
-      const updated = await this.blockModel
-        .findOneAndUpdate(baseFilter, { $set: update }, { new: true, session, runValidators: true })
-        .exec();
-      if (!updated) throw this.concurrentScanError(match.entity.label);
+      const updated = await this.blockState.transition(
+        match.entity._id.toString(),
+        match.entity.status,
+        target,
+        (match.entity as BlockEntity & { version?: number }).version ?? 0,
+        session,
+        { currentStation: station, lastEventAt: now },
+      );
       return updated;
     }
 

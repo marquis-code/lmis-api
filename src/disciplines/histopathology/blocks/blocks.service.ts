@@ -14,6 +14,7 @@ import { CaseWorkflowService } from '../../../core/custody/case-workflow.service
 import { CustodyService } from '../../../core/custody/custody.service';
 import { SpecimenModelName, type SpecimenEntity } from '../../../core/specimens/specimen.schema';
 import { BlockModelName, type BlockEntity } from './block.schema';
+import { Phase5BlockStateService } from '../phase5/phase5-block-state.service';
 import type { BlockListQueryDto, GrossBlockDto } from './dto/block.dto';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class BlocksService {
     private readonly custody: CustodyService,
     private readonly workflow: CaseWorkflowService,
     private readonly audit: AuditService,
+    private readonly blockState: Phase5BlockStateService,
   ) {}
 
   async list(query: BlockListQueryDto): Promise<Paginated<Block>> {
@@ -66,7 +68,7 @@ export class BlocksService {
       for (let index = 0; index < dto.blockCount; index += 1) {
         const blockNumber = existingCount + index + 1;
         const label = dto.blockLabels?.[index]?.trim().toUpperCase() || blockLabel(specimen.sequence, blockNumber);
-        const block = new this.blockModel({
+        const block = await this.blockState.createBlock({
           caseId: caseDoc._id,
           specimenId: specimen._id,
           specimenSequence: specimen.sequence,
@@ -74,12 +76,10 @@ export class BlocksService {
           label,
           barcode: makeBarcode('BL'),
           grossDescription: dto.blockDescriptions?.[index]?.trim() || dto.grossDescription.trim(),
-          status: 'ACCESSIONED',
           currentStation: null,
           slideCount: 0,
           lastEventAt: now,
-        });
-        await block.save({ session });
+        }, session);
         created.push(block);
 
         await this.custody.append(
@@ -87,10 +87,10 @@ export class BlocksService {
             entityType: 'BLOCK',
             entityId: block._id,
             caseId: caseDoc._id,
-            eventType: 'ACCESSIONED',
+            eventType: 'GROSSED',
             station: null,
             fromState: null,
-            toState: 'ACCESSIONED',
+            toState: 'GROSSED',
             reason: 'Block created at grossing',
             barcode: block.barcode,
             metadata: { label: block.label, specimenLabel: specimen.label },

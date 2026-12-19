@@ -18,6 +18,7 @@ import { CaseModelName, type CaseEntity } from '../../../core/cases/case.schema'
 import { CaseWorkflowService } from '../../../core/custody/case-workflow.service';
 import { CustodyService } from '../../../core/custody/custody.service';
 import { SlideModelName, type SlideEntity } from './slide.schema';
+import { Phase5BlockStateService } from '../phase5/phase5-block-state.service';
 import type {
   CutSlidesDto,
   RecutRequestDto,
@@ -35,6 +36,7 @@ export class SlidesService {
     private readonly custody: CustodyService,
     private readonly workflow: CaseWorkflowService,
     private readonly audit: AuditService,
+    private readonly blockState: Phase5BlockStateService,
   ) {}
 
   async list(query: SlideListQueryDto): Promise<Paginated<Slide>> {
@@ -61,7 +63,7 @@ export class SlidesService {
     }
 
     return withTransaction(this.connection, async (session) => {
-      const block = await this.blockModel.findById(dto.blockId).session(session).exec();
+      let block = await this.blockModel.findById(dto.blockId).session(session).exec();
       if (!block) throw new NotFoundException('Block not found.');
       if (block.status !== 'EMBEDDED' && block.status !== 'CUT') {
         throw new ConflictException(
@@ -74,10 +76,8 @@ export class SlidesService {
       const now = new Date();
       if (block.status === 'EMBEDDED') {
         const before = toBlock(block);
-        block.status = 'CUT';
-        block.currentStation = 'MICROTOMY';
-        block.lastEventAt = now;
-        await block.save({ session });
+        block = await this.blockState.transition(block._id.toString(), 'EMBEDDED', 'CUT', block.version ?? 0, session, { currentStation: 'MICROTOMY', lastEventAt: now });
+        if (!block) throw new NotFoundException('Block not found.');
         await this.custody.append(
           {
             entityType: 'BLOCK',

@@ -47,6 +47,13 @@ export const BlockSchema = new Schema<BlockEntity>(
 );
 
 BlockSchema.plugin(tenantPlugin);
+BlockSchema.pre('save', function guardStatusWrite(next) {
+  if (!this.isNew && this.isModified('status')) {
+    next(new Error('Block status must be changed through transitionBlock.'));
+    return;
+  }
+  next();
+});
 BlockSchema.index({ labId: 1, barcode: 1 }, { unique: true });
 BlockSchema.index({ labId: 1, caseId: 1, specimenId: 1, blockNumber: 1 });
 BlockSchema.index({ labId: 1, status: 1 });

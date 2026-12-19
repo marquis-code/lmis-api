@@ -73,45 +73,8 @@ export class ReportPropagationService {
       );
     }
 
-    const blocks = await this.blockModel.find({ caseId, status: 'CUT' }).session(session).exec();
-
-    for (const block of blocks) {
-      const before = { status: block.status, label: block.label };
-      block.status = 'REPORTED';
-      block.currentStation = 'PATHOLOGIST';
-      block.lastEventAt = now;
-      await block.save({ session });
-      await this.custody.append(
-        {
-          entityType: 'BLOCK',
-          entityId: block._id,
-          caseId,
-          eventType: 'REPORTED',
-          station: 'PATHOLOGIST',
-          fromState: 'CUT',
-          toState: 'REPORTED',
-          reason: 'Report signed out',
-          barcode: block.barcode,
-          metadata: { label: block.label },
-          timestamp: now,
-        },
-        actor,
-        session,
-      );
-      await this.audit.record(
-        {
-          action: 'UPDATE',
-          entityType: 'Block',
-          entityId: block._id.toString(),
-          caseId: caseId.toString(),
-          before,
-          after: { status: block.status, label: block.label },
-          metadata: { trigger: 'report-signout' },
-        },
-        session,
-      );
-    }
-
+    // Signing a report no longer changes block status. Blocks remain CUT;
+    // the reported state lives on the slide and report records.
     return this.workflow.signOut(caseId, actor, session);
   }
 }

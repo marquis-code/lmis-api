@@ -230,6 +230,10 @@ export class ReportsService {
   }
 
   async signOut(reportId: string, actor: AuthenticatedUser, password?: string, pin?: string): Promise<ReportDetail> {
+    if (actor.role !== 'PATHOLOGIST' && actor.role !== 'SUPER_ADMIN') {
+      await this.auditFailedSignOut(reportId, actor, 'role');
+      throw new ForbiddenException('Only a pathologist can sign out a report.');
+    }
     const signer = await this.userModel.findById(actor.id).select('+passwordHash +pinHash').exec();
     if (signer?.signOutLockedUntil && signer.signOutLockedUntil.getTime() > Date.now()) {
       await this.auditFailedSignOut(reportId, actor, 'locked');

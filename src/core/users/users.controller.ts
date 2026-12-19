@@ -51,8 +51,6 @@ export class UsersController {
   }
 
   @Post(':id/unlock-signout')
-  @UseGuards(RolesGuard)
-  @Roles('LAB_ADMIN', 'SUPER_ADMIN')
   @ApiOperation({ summary: 'Clear a sign-out lock and notify the user' })
   unlockSignOut(@Param('id', ParseObjectIdPipe) id: string, @CurrentUser() user: AuthenticatedUser, @Body() body: { reason: string }): Promise<{ success: true }> {
     return this.usersService.unlockSignOut(id, user, body.reason);

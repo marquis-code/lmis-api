@@ -52,6 +52,7 @@ describe('Accession to sign-out (e2e)', () => {
   let verificationCode: string;
   let tokens: Record<keyof SeededUsers, string>;
   let pathologistId: string;
+  let checklistId: Types.ObjectId;
 
   const tmpRoot = path.resolve(process.cwd(), '.e2e-tmp');
   const storageDir = path.join(tmpRoot, 'storage');
@@ -259,6 +260,13 @@ describe('Accession to sign-out (e2e)', () => {
     }));
     await connection.collection('users').insertMany(userDocs);
 
+    checklistId = new Types.ObjectId();
+    await connection.collection('histopathology_configs').insertMany([
+      { _id: checklistId, labId, type: 'CHECKLIST', code: 'BREAST_INVASIVE', name: 'Breast', datasetName: 'Invasive Carcinoma of the Breast', datasetVersion: '2.1', publicationDate: new Date('2022-06-01'), stagingEditionExpected: 'AJCC_8', stagingEditionVerified: true, version: 1, status: 'ACTIVE', licenceConfirmed: true, isSeed: false, createdAt: now, updatedAt: now },
+      { _id: new Types.ObjectId(), labId, type: 'STAGING_EDITION', code: 'BREAST_INVASIVE', name: 'Breast staging setting', stagingEdition: 'AJCC_8', version: 1, status: 'ACTIVE', isSeed: false, createdAt: now, updatedAt: now },
+    ]);
+    await connection.collection('histopathology_credentials').insertOne({ _id: new Types.ObjectId(), labId, userId: userIds.pathologist, credentialType: 'MDCN', credentialNumber: 'MDCN-E2E', issuingBody: 'MDCN', expiresAt: new Date(Date.now() + 86400000), competencyAssessedAt: now, competencyExpiresAt: new Date(Date.now() + 86400000), active: true, createdAt: now, updatedAt: now });
+
     protocolContent = protocolContentSchema.parse(breastProtocol);
     protocolId = new Types.ObjectId();
     await connection.collection('protocols').insertOne({
@@ -430,21 +438,31 @@ describe('Accession to sign-out (e2e)', () => {
       .send({ barcode, station: 'GROSSING' })
       .expect(403);
 
-    const invalid = await request(http)
+    const blockIds = gross.body.map((block: { id: string }) => block.id);
+    const run = await request(http)
+      .post('/api/histopathology/processing-runs')
+      .set(auth(tokens.technologist))
+      .send({ blockIds })
+      .expect(201);
+    await request(http)
+      .post(`/api/histopathology/processing-runs/${run.body.id}/start`)
+      .set(auth(tokens.technologist))
+      .expect(201);
+    await request(http)
       .post('/api/custody/scan')
       .set(auth(tokens.technologist))
-      .send({ barcode, station: 'PROCESSING' })
+      .send({ barcode, station: 'EMBEDDING' })
       .expect(409);
-    expect(invalid.body.message).toContain('Accessioned cannot move to Processing');
-
-    for (const station of ['GROSSING', 'PROCESSING', 'EMBEDDING']) {
-      const token = station === 'GROSSING' ? tokens.grosser : tokens.technologist;
-      const scan = await request(http)
-        .post('/api/custody/scan')
-        .set(auth(token))
-        .send({ barcode, station })
+    await request(http)
+      .post(`/api/histopathology/processing-runs/${run.body.id}/complete`)
+      .set(auth(tokens.technologist))
+      .expect(201);
+    for (const id of blockIds) {
+      await request(http)
+        .post(`/api/histopathology/blocks/${id}/embed`)
+        .set(auth(tokens.technologist))
+        .send({ station: 'EMBEDDING' })
         .expect(201);
-      expect(scan.body.entity.barcode).toBe(barcode);
     }
 
     const detail = await request(http)
@@ -539,9 +557,15 @@ describe('Accession to sign-out (e2e)', () => {
     expect(updated.body.requiredComplete).toBe(true);
     expect(updated.body.missingRequired).toEqual([]);
 
+    await request(http)
+      .post(`/api/reports/${reportId}/context`)
+      .set(auth(tokens.pathologist))
+      .send({ checklistId: checklistId.toString() })
+      .expect(201);
     const signed = await request(http)
       .post(`/api/reports/${reportId}/sign-out`)
       .set(auth(tokens.pathologist))
+      .send({ password: PASSWORD })
       .expect(201);
 
     expect(signed.body.status).toBe('SIGNED_OUT');
@@ -560,7 +584,7 @@ describe('Accession to sign-out (e2e)', () => {
       detail.body.slides.every((slide: { status: string }) => slide.status === 'REPORTED'),
     ).toBe(true);
     const cutBlock = detail.body.blocks.find((block: { label: string }) => block.label === 'A1');
-    expect(cutBlock.status).toBe('REPORTED');
+    expect(cutBlock.status).toBe('CUT');
 
     const locked = await request(http)
       .patch(`/api/reports/${reportId}`)
@@ -955,10 +979,10 @@ describe('Accession to sign-out (e2e)', () => {
 
   it('replays offline scan mutations idempotently', async () => {
     const mutationId = 'e2e-sync-mutation-0001';
-    const payload = { barcode: blockBarcodeA2, station: 'GROSSING' };
+    const payload = { barcode: blockBarcodeA2, station: 'MICROTOMY' };
     const first = await request(http)
       .post('/api/sync/batch')
-      .set(auth(tokens.grosser))
+      .set(auth(tokens.technologist))
       .send({ mutations: [{ id: mutationId, type: 'SCAN', payload }] })
       .expect(201);
     expect(first.body.results[0].ok).toBe(true);
@@ -966,7 +990,7 @@ describe('Accession to sign-out (e2e)', () => {
 
     const replay = await request(http)
       .post('/api/sync/batch')
-      .set(auth(tokens.grosser))
+      .set(auth(tokens.technologist))
       .send({ mutations: [{ id: mutationId, type: 'SCAN', payload }] })
       .expect(201);
     expect(replay.body.results[0].ok).toBe(true);
@@ -1330,7 +1354,7 @@ describe('Accession to sign-out (e2e)', () => {
       .set(auth(tokens.admin))
       .send({ code: 'AMP', name: 'Ampicillin', className: 'Penicillin', whonetCode: 'AMP' })
       .expect(201);
-    await request(http)
+    const breakpoint = await request(http)
       .post('/api/micro/breakpoints')
       .set(auth(tokens.admin))
       .send({
@@ -1343,7 +1367,13 @@ describe('Accession to sign-out (e2e)', () => {
         resistantThreshold: 32,
         unit: 'mg/L',
         firstLine: true,
+        sourceUrl: 'https://www.clsi.org/standards/m100/',
+        sourceCitation: 'CLSI M100 2025 breakpoint reference for E. coli and ampicillin.',
       })
+      .expect(201);
+    await request(http)
+      .post(`/api/micro/breakpoints/${breakpoint.body.id}/approve`)
+      .set(auth(tokens.admin))
       .expect(201);
 
     const accession = await request(http)
@@ -1407,10 +1437,10 @@ describe('Accession to sign-out (e2e)', () => {
     expect(detail.body.susceptibilities[0].breakpointId).toBeTruthy();
 
     await request(http)
-      .patch(`/api/micro/cultures/${culture.body.id}`)
+      .post(`/api/micro/cultures/${culture.body.id}/approve`)
       .set(auth(tokens.pathologist))
-      .send({ status: 'REPORTED' })
-      .expect(200);
+      .send({ reportText: 'E. coli isolated; ampicillin resistant. Approved for clinical review.' })
+      .expect(201);
     const antibiogram = await request(http)
       .get('/api/micro/antibiogram')
       .set(auth(tokens.pathologist))

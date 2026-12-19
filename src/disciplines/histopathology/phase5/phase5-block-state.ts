@@ -23,8 +23,20 @@ export const BLOCK_TRANSITIONS: Record<BlockState, BlockState[]> = {
   REPROCESS: ['PROCESSING'],
 };
 
+export const LEGACY_TO_STATE: Record<string, string> = {
+  ACCESSIONED: 'RECEIVED',
+  STAINED: 'CUT',
+  WITH_PATHOLOGIST: 'CUT',
+  REPORTED: 'CUT',
+  RECUT_REQUESTED: 'CUT',
+};
+
+export function canonicalBlockState(value: string): string {
+  return LEGACY_TO_STATE[value] ?? value;
+}
+
 export function canTransitionBlock(from: string, to: string): boolean {
-  return (BLOCK_TRANSITIONS[from as BlockState] ?? []).includes(to as BlockState);
+  return (BLOCK_TRANSITIONS[canonicalBlockState(from) as BlockState] ?? []).includes(canonicalBlockState(to) as BlockState);
 }
 
 export function assertBlockTransition(from: string, to: string): void {

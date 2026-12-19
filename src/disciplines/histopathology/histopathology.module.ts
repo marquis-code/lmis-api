@@ -21,6 +21,7 @@ import { HistopathologyCustodyPortsService } from './custody/histopathology-cust
 import { LocatorService } from './custody/locator.service';
 import { ReportPropagationService } from './custody/report-propagation.service';
 import { ScanService } from './custody/scan.service';
+import { Phase5BlockStateService } from './phase5/phase5-block-state.service';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { ScanService } from './custody/scan.service';
     HistopathologyReportPortsService,
     BarcodeResolverService,
     ScanService,
+    Phase5BlockStateService,
     LocatorService,
     ReportPropagationService,
     HistopathologyCustodyPortsService,
