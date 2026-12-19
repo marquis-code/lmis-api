@@ -22,6 +22,9 @@ export interface UserEntity {
   invitationTokenHash: string | null;
   invitationExpiresAt: Date | null;
   lastLoginAt: Date | null;
+  signOutFailedAttempts?: number;
+  signOutLockedUntil?: Date | null;
+  signOutLastFailedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +48,9 @@ export const UserSchema = new Schema<UserEntity>(
     invitationTokenHash: { type: String, default: null, select: false },
     invitationExpiresAt: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
+    signOutFailedAttempts: { type: Number, default: 0 },
+    signOutLockedUntil: { type: Date, default: null },
+    signOutLastFailedAt: { type: Date, default: null },
   },
   baseSchemaOptions('users'),
 );

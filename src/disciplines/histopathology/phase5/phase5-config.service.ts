@@ -48,7 +48,7 @@ export class Phase5ConfigService {
       isSeed: Boolean(body.isSeed),
       stagingEdition: body.stagingEdition ?? null,
       stagingEditionExpected: body.stagingEditionExpected ?? body.stagingEdition ?? null,
-      stagingEditionVerified: Boolean(body.stagingEditionVerified),
+      stagingEditionVerified: false,
       createdBy: userId ? new Types.ObjectId(userId) : null,
     });
   }

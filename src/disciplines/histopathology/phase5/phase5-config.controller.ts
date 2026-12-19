@@ -40,7 +40,7 @@ export class Phase5ConfigController {
   inactiveChecklists() { return this.config.inactiveChecklists(); }
 
   @Post('checklists/:id/confirm-staging')
-  @Roles('PATHOLOGIST', 'SUPER_ADMIN')
+  @Roles('PATHOLOGIST')
   confirmStaging(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.config.confirmStaging(id, body, user.id); }
 
   @Post(':id/approve')

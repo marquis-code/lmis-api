@@ -6,6 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
   ForbiddenException,
+  HttpException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Model, Types, type ClientSession, type Connection } from 'mongoose';
@@ -228,11 +229,28 @@ export class ReportsService {
 
   async signOut(reportId: string, actor: AuthenticatedUser, password?: string, pin?: string): Promise<ReportDetail> {
     const signer = await this.userModel.findById(actor.id).select('+passwordHash +pinHash').exec();
+    if (signer?.signOutLockedUntil && signer.signOutLockedUntil.getTime() > Date.now()) {
+      await this.auditFailedSignOut(reportId, actor, 'locked');
+      throw new HttpException('Too many failed sign-out attempts. Try again shortly.', 429);
+    }
     const passwordOk = Boolean(password && signer && (await verifyPassword(password, signer.passwordHash)));
     const pinOk = Boolean(pin && signer?.pinHash && (await verifyPassword(pin, signer.pinHash)));
     if (!signer || (!passwordOk && !pinOk)) {
+      if (signer) {
+        const attempts = (signer.signOutFailedAttempts ?? 0) + 1;
+        const lockUntil = attempts >= 5 ? new Date(Date.now() + 15 * 60_000) : null;
+        signer.signOutFailedAttempts = attempts;
+        signer.signOutLockedUntil = lockUntil;
+        signer.signOutLastFailedAt = new Date();
+        await signer.save();
+      }
+      await this.auditFailedSignOut(reportId, actor, 'invalid_password_or_pin');
       throw new UnauthorizedException('Password or PIN confirmation failed. The report was not signed.');
     }
+    signer.signOutFailedAttempts = 0;
+    signer.signOutLockedUntil = null;
+    signer.signOutLastFailedAt = null;
+    await signer.save();
     const credential = await this.credentialModel.findOne({ userId: new Types.ObjectId(actor.id), active: true, expiresAt: { $gt: new Date() }, competencyExpiresAt: { $gt: new Date() } }).exec();
     if (!credential) throw new ForbiddenException('A valid current professional credential and competency assessment is required to sign out.');
     await withTransaction(this.connection, async (session) => {
@@ -334,6 +352,16 @@ export class ReportsService {
     const detail = await this.getById(reportId);
     await this.afterSignOut(detail, actor.labId);
     return detail;
+  }
+
+  private async auditFailedSignOut(reportId: string, actor: AuthenticatedUser, reason: string): Promise<void> {
+    await this.audit.record({
+      action: 'SIGN_OUT',
+      entityType: 'Report',
+      entityId: reportId,
+      after: { status: 'FAILED', reason },
+      metadata: { actor: actor.email, reason },
+    });
   }
 
   async setChecklistContext(

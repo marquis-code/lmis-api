@@ -220,4 +220,21 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     await request(http).post(`/api/histopathology/gross-records/${grossId}/update`).set(auth(tokenA)).send({ grossDescription: 'Should fail.' }).expect(409);
     await request(http).post(`/api/histopathology/gross-records/${grossId}/update`).set(auth(tokenB)).send({ grossDescription: 'Cross tenant.' }).expect(404);
   });
+
+  it('hashes PINs with bcrypt, locks repeated failures, and audits failed sign-out attempts', async () => {
+    const report = await createReport();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await request(http).post(`/api/reports/${report}/sign-out`).set(auth(tokenA)).send({ password: 'wrong-password' }).expect(401);
+    }
+    await request(http).post(`/api/reports/${report}/sign-out`).set(auth(tokenA)).send({ password: PASSWORD }).expect(429);
+    await request(http).get(`/api/reports/${report}`).set(auth(tokenB)).expect(404);
+    await request(http).post(`/api/reports/${report}/sign-out`).set(auth(tokenB)).send({ password: PASSWORD }).expect(404);
+    const user = await connection.collection('users').findOne({ _id: pathA });
+    expect(user?.pinHash).toMatch(/^\$2[aby]\$/);
+    expect(user?.pinHash).not.toBe(PIN);
+    expect(user?.signOutFailedAttempts).toBeGreaterThanOrEqual(5);
+    expect(user?.signOutLockedUntil).toBeInstanceOf(Date);
+    const failedAudits = await connection.collection('audit_logs').find({ action: 'SIGN_OUT', entityId: report, 'after.status': 'FAILED' }).toArray();
+    expect(failedAudits.length).toBeGreaterThanOrEqual(5);
+  });
 });
