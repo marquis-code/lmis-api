@@ -169,9 +169,13 @@ export class UsersService {
     });
   }
 
-  async unlockSignOut(id: string, actor: AuthenticatedUser): Promise<{ success: true }> {
+  async unlockSignOut(id: string, actor: AuthenticatedUser, reason: string): Promise<{ success: true }> {
     const user = await this.userModel.findById(id).exec();
     if (!user) throw new NotFoundException('User not found.');
+    if (!reason?.trim()) {
+      await this.audit.record({ action: 'UPDATE', entityType: 'User', entityId: id, metadata: { signOutUnlockFailed: true, reason: 'missing reason', actor: actor.email } });
+      throw new BadRequestException('A reason is required to unlock sign-out.');
+    }
     user.signOutFailedAttempts = 0;
     user.signOutLockedUntil = null;
     user.signOutLastFailedAt = null;
@@ -180,7 +184,7 @@ export class UsersService {
       action: 'UPDATE',
       entityType: 'User',
       entityId: user._id.toString(),
-      metadata: { signOutUnlocked: true, targetUser: user.email, unlockedBy: actor.email },
+      metadata: { signOutUnlocked: true, targetUser: user.email, unlockedBy: actor.email, reason: reason.trim() },
     });
     await this.notifications.send({
       labId: user.labId.toString(),

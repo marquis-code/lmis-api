@@ -240,7 +240,8 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     const failedAudits = await connection.collection('audit_logs').find({ action: 'SIGN_OUT', entityId: report, 'after.status': 'FAILED' }).toArray();
     expect(failedAudits.length).toBeGreaterThanOrEqual(5);
     await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenB)).expect(403);
-    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).expect(201);
+    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).send({}).expect(400);
+    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).send({ reason: 'Verified identity and cleared lock.' }).expect(201);
     const unlocked = await connection.collection('users').findOne({ _id: pathA });
     expect(unlocked?.signOutLockedUntil).toBeNull();
     const lockNotices = await connection.collection('notifications').find({ type: 'SIGN_OUT_LOCKED' }).toArray();
