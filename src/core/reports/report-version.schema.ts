@@ -13,6 +13,12 @@ export interface ReportVersionEntity {
   caseId: Types.ObjectId;
   version: number;
   action: 'SIGN_OUT' | 'AMEND';
+  checklistCode?: string | null;
+  checklistVersion?: number | null;
+  datasetName?: string | null;
+  datasetVersion?: string | null;
+  datasetPublicationDate?: Date | null;
+  stagingEdition?: string | null;
   data: ReportData;
   narrative: string;
   reason: string | null;
@@ -27,6 +33,12 @@ export const ReportVersionSchema = new Schema<ReportVersionEntity>(
     caseId: { type: Schema.Types.ObjectId, ref: 'Case', required: true },
     version: { type: Number, required: true },
     action: { type: String, enum: ['SIGN_OUT', 'AMEND'], required: true },
+    checklistCode: { type: String, default: null },
+    checklistVersion: { type: Number, default: null },
+    datasetName: { type: String, default: null },
+    datasetVersion: { type: String, default: null },
+    datasetPublicationDate: { type: Date, default: null },
+    stagingEdition: { type: String, default: null },
     data: { type: Schema.Types.Mixed, required: true },
     narrative: { type: String, required: true },
     reason: { type: String, default: null },

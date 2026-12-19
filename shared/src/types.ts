@@ -263,6 +263,11 @@ export interface ReportVersion {
   id: string;
   version: number;
   action: 'SIGN_OUT' | 'AMEND';
+  checklistCode?: string | null;
+  checklistVersion?: number | null;
+  datasetName?: string | null;
+  datasetVersion?: string | null;
+  stagingEdition?: string | null;
   data: ReportData;
   narrative: string;
   reason: string | null;
@@ -276,6 +281,14 @@ export interface ReportDetail {
   status: ReportStatus;
   protocol: ReportProtocolSnapshot;
   protocolVersion: number;
+  checklistCode?: string | null;
+  checklistVersion?: number | null;
+  datasetName?: string | null;
+  datasetVersion?: string | null;
+  datasetPublicationDate?: string | null;
+  stagingEdition?: string | null;
+  stagingEditionExpected?: string | null;
+  stagingEditionMismatchReason?: string | null;
   data: ReportData;
   narrative: string;
   version: number;

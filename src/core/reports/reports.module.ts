@@ -12,6 +12,7 @@ import { ReportAssemblerService } from './report-assembler.service';
 import { ReportVersionModelName, ReportVersionSchema } from './report-version.schema';
 import { ReportModelName, ReportSchema } from './report.schema';
 import { ReportsController } from './reports.controller';
+import { HistopathologyConfigModelName, HistopathologyConfigSchema } from '../../disciplines/histopathology/phase5/phase5-config.schema';
 import { ReportPortsModule } from './report-ports';
 import { TestRequestsModule } from '../test-requests/test-requests.module';
 import { ReportsService } from './reports.service';
@@ -25,6 +26,7 @@ import { ReportsService } from './reports.service';
       { name: PatientModelName, schema: PatientSchema },
       { name: UserModelName, schema: UserSchema },
       { name: LabModelName, schema: LabSchema },
+      { name: HistopathologyConfigModelName, schema: HistopathologyConfigSchema },
     ]),
     CustodyModule,
     JobsModule,

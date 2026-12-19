@@ -36,6 +36,7 @@ import { LabModelName, type LabEntity } from '../labs/lab.schema';
 import { PatientModelName, type PatientEntity } from '../patients/patient.schema';
 import { QaService } from '../../extensions/qa/qa.service';
 import { TerminologyService } from '../../extensions/terminology/terminology.service';
+import { HistopathologyConfigModelName } from '../../disciplines/histopathology/phase5/phase5-config.schema';
 import { UserModelName, type UserEntity } from '../users/user.schema';
 import { ReportAssemblerService } from './report-assembler.service';
 import { ReportPortRegistry, type GeneratedPdf } from './report-ports';
@@ -62,6 +63,7 @@ export class ReportsService {
     @InjectModel(PatientModelName) private readonly patientModel: Model<PatientEntity>,
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
     @InjectModel(LabModelName) private readonly labModel: Model<LabEntity>,
+    @InjectModel(HistopathologyConfigModelName) private readonly histoConfigModel: Model<any>,
     private readonly assembler: ReportAssemblerService,
     private readonly workflow: CaseWorkflowService,
     private readonly testRequests: TestRequestsService,
@@ -278,6 +280,12 @@ export class ReportsService {
             caseId: report.caseId,
             version,
             action: 'SIGN_OUT',
+            checklistCode: report.checklistCode,
+            checklistVersion: report.checklistVersion,
+            datasetName: report.datasetName,
+            datasetVersion: report.datasetVersion,
+            datasetPublicationDate: report.datasetPublicationDate,
+            stagingEdition: report.stagingEdition,
             data: validation.data,
             narrative: report.narrative,
             reason: null,
@@ -312,6 +320,51 @@ export class ReportsService {
     const detail = await this.getById(reportId);
     await this.afterSignOut(detail, actor.labId);
     return detail;
+  }
+
+  async setChecklistContext(
+    reportId: string,
+    checklistId: string,
+    actor: AuthenticatedUser,
+    reason?: string,
+  ): Promise<ReportDetail> {
+    const report = await this.reportModel.findById(reportId).exec();
+    if (!report) throw new NotFoundException('Report not found.');
+    if (report.status !== 'DRAFT') throw new ConflictException('Checklist context can only be set while the report is a draft.');
+    const checklist = await this.histoConfigModel
+      .findOne({ _id: new Types.ObjectId(checklistId), type: 'CHECKLIST', status: 'ACTIVE' })
+      .exec();
+    if (!checklist) throw new NotFoundException('An active approved checklist is required.');
+    const setting = await this.histoConfigModel
+      .findOne({ type: 'STAGING_EDITION', code: checklist.code, status: 'ACTIVE' })
+      .sort({ version: -1 })
+      .exec();
+    const selectedEdition = setting?.stagingEdition ?? 'AJCC_8';
+    const expected = checklist.stagingEditionExpected ?? checklist.stagingEdition ?? null;
+    let mismatchReason: string | null = report.stagingEditionMismatchReason ?? null;
+    if (expected && selectedEdition !== expected) {
+      if (!reason?.trim()) throw new ConflictException('The selected staging edition differs from the checklist edition. A reason is required.');
+      mismatchReason = reason.trim();
+    }
+    report.checklistId = checklist._id;
+    report.checklistCode = checklist.code;
+    report.checklistVersion = checklist.version;
+    report.datasetName = checklist.datasetName ?? checklist.name;
+    report.datasetVersion = checklist.datasetVersion ?? null;
+    report.datasetPublicationDate = checklist.publicationDate ?? null;
+    report.stagingEdition = selectedEdition;
+    report.stagingEditionExpected = expected;
+    report.stagingEditionMismatchReason = mismatchReason;
+    await report.save();
+    await this.audit.record({
+      action: 'UPDATE',
+      entityType: 'Report',
+      entityId: report._id.toString(),
+      caseId: report.caseId.toString(),
+      after: { checklistCode: report.checklistCode, checklistVersion: report.checklistVersion, datasetName: report.datasetName, datasetVersion: report.datasetVersion, stagingEdition: report.stagingEdition, mismatchReason },
+      metadata: { actor: actor.email, action: 'CHECKLIST_CONTEXT' },
+    });
+    return this.getById(reportId);
   }
 
   async amend(
@@ -373,6 +426,12 @@ export class ReportsService {
             caseId: report.caseId,
             version,
             action: 'AMEND',
+            checklistCode: report.checklistCode,
+            checklistVersion: report.checklistVersion,
+            datasetName: report.datasetName,
+            datasetVersion: report.datasetVersion,
+            datasetPublicationDate: report.datasetPublicationDate,
+            stagingEdition: report.stagingEdition,
             data: validation.data,
             narrative: report.narrative,
             reason: dto.reason,

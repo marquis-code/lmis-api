@@ -22,6 +22,15 @@ export interface ReportEntity {
   protocolId: Types.ObjectId;
   protocolSnapshot: ReportProtocolSnapshotEntity;
   protocolVersion: number;
+  checklistId: Types.ObjectId | null;
+  checklistCode: string | null;
+  checklistVersion: number | null;
+  datasetName: string | null;
+  datasetVersion: string | null;
+  datasetPublicationDate: Date | null;
+  stagingEdition: string | null;
+  stagingEditionExpected: string | null;
+  stagingEditionMismatchReason: string | null;
   status: ReportStatus;
   data: ReportData;
   narrative: string;
@@ -58,6 +67,15 @@ export const ReportSchema = new Schema<ReportEntity>(
     protocolId: { type: Schema.Types.ObjectId, ref: 'Protocol', required: true },
     protocolSnapshot: { type: Schema.Types.Mixed, required: true },
     protocolVersion: { type: Number, required: true },
+    checklistId: { type: Schema.Types.ObjectId, ref: 'HistopathologyConfig', default: null },
+    checklistCode: { type: String, default: null },
+    checklistVersion: { type: Number, default: null },
+    datasetName: { type: String, default: null },
+    datasetVersion: { type: String, default: null },
+    datasetPublicationDate: { type: Date, default: null },
+    stagingEdition: { type: String, default: null },
+    stagingEditionExpected: { type: String, default: null },
+    stagingEditionMismatchReason: { type: String, default: null },
     status: { type: String, enum: REPORT_STATUSES, required: true, default: 'DRAFT' },
     data: { type: Schema.Types.Mixed, default: {} },
     narrative: { type: String, default: '' },

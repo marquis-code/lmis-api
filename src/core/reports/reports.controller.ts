@@ -70,6 +70,17 @@ export class ReportsController {
     return this.reportsService.updateDraft(id, dto, user);
   }
 
+  @Post(':id/context')
+  @Roles('PATHOLOGIST', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Bind an approved checklist, dataset version and staging edition to the report' })
+  setContext(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { checklistId: string; reason?: string },
+  ): Promise<ReportDetail> {
+    return this.reportsService.setChecklistContext(id, body.checklistId, user, body.reason);
+  }
+
   @Post(':id/sign-out')
   @Roles('PATHOLOGIST', 'SUPER_ADMIN')
   @ApiOperation({
