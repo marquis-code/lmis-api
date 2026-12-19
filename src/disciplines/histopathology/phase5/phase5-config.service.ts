@@ -73,7 +73,13 @@ export class Phase5ConfigService {
     let created = 0;
     for (const seed of PHASE5_CHECKLIST_SEEDS) {
       const existing = await this.model.findOne({ type: 'CHECKLIST', code: seed.code }).exec();
-      if (existing) continue;
+      if (existing) {
+        if (existing.stagingEditionVerified && !existing.stagingEditionVerifiedAt) {
+          existing.stagingEditionVerified = false;
+          await existing.save();
+        }
+        continue;
+      }
       await this.model.create({
         type: 'CHECKLIST', code: seed.code, name: seed.datasetName,
         datasetName: seed.datasetName, datasetVersion: seed.datasetVersion,
