@@ -8,10 +8,10 @@ import { BlockModelName } from '../blocks/block.schema';
 export class Phase5BlockStateService {
   constructor(@InjectModel(BlockModelName) private readonly blockModel: Model<any>) {}
 
-  async transition(blockId: string, expected: string, target: string, session?: ClientSession) {
+  async transition(blockId: string, expected: string, target: string, expectedVersion: number, session?: ClientSession) {
     if (!canTransitionBlock(expected, target)) throw new ConflictException(`Illegal block transition: ${expected} -> ${target}`);
     const result = await this.blockModel.findOneAndUpdate(
-      { _id: new Types.ObjectId(blockId), status: expected },
+      { _id: new Types.ObjectId(blockId), status: expected, version: expectedVersion },
       { $set: { status: target }, $inc: { version: 1 } },
       { new: true, session },
     ).exec();
