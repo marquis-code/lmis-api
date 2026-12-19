@@ -12,13 +12,16 @@ export interface ReportVersionEntity {
   reportId: Types.ObjectId;
   caseId: Types.ObjectId;
   version: number;
-  action: 'SIGN_OUT' | 'AMEND';
+  action: 'SIGN_OUT' | 'AMEND' | 'ADDENDUM';
   checklistCode?: string | null;
   checklistVersion?: number | null;
   datasetName?: string | null;
   datasetVersion?: string | null;
   datasetPublicationDate?: Date | null;
   stagingEdition?: string | null;
+  codingEdition?: string | null;
+  contextBound?: boolean;
+  addendumText?: string | null;
   data: ReportData;
   narrative: string;
   reason: string | null;
@@ -32,13 +35,16 @@ export const ReportVersionSchema = new Schema<ReportVersionEntity>(
     reportId: { type: Schema.Types.ObjectId, ref: 'Report', required: true },
     caseId: { type: Schema.Types.ObjectId, ref: 'Case', required: true },
     version: { type: Number, required: true },
-    action: { type: String, enum: ['SIGN_OUT', 'AMEND'], required: true },
+    action: { type: String, enum: ['SIGN_OUT', 'AMEND', 'ADDENDUM'], required: true },
     checklistCode: { type: String, default: null },
     checklistVersion: { type: Number, default: null },
     datasetName: { type: String, default: null },
     datasetVersion: { type: String, default: null },
     datasetPublicationDate: { type: Date, default: null },
     stagingEdition: { type: String, default: null },
+    codingEdition: { type: String, default: null },
+    contextBound: { type: Boolean, default: false },
+    addendumText: { type: String, default: null },
     data: { type: Schema.Types.Mixed, required: true },
     narrative: { type: String, required: true },
     reason: { type: String, default: null },

@@ -76,9 +76,9 @@ export class ReportsController {
   setContext(
     @Param('id', ParseObjectIdPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { checklistId: string; reason?: string },
+    @Body() body: { checklistId: string; reason?: string; codingEdition?: string },
   ): Promise<ReportDetail> {
-    return this.reportsService.setChecklistContext(id, body.checklistId, user, body.reason);
+    return this.reportsService.setChecklistContext(id, body.checklistId, user, body.reason, body.codingEdition);
   }
 
   @Post(':id/sign-out')
@@ -94,6 +94,12 @@ export class ReportsController {
     @Body() dto: SignOutReportDto,
   ): Promise<ReportDetail> {
     return this.reportsService.signOut(id, user, dto.password);
+  }
+
+  @Post(':id/addendum')
+  @Roles('PATHOLOGIST', 'SUPER_ADMIN')
+  addendum(@Param('id', ParseObjectIdPipe) id: string, @CurrentUser() user: AuthenticatedUser, @Body() body: { text: string }): Promise<ReportDetail> {
+    return this.reportsService.addAddendum(id, body.text, user);
   }
 
   @Post(':id/amend')

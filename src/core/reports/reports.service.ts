@@ -24,6 +24,7 @@ import {
 } from '@lims/shared';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user';
 import { randomVerificationCode, verifyPassword } from '../../common/utils/crypto';
+import { reportContextMissing } from './report-context.rules';
 import { runWithSystemTenant } from '../../common/context/tenant-context';
 import { withTransaction } from '../../common/utils/transaction';
 import { toReportSummary } from '../../common/serializers/entities';
@@ -246,6 +247,10 @@ export class ReportsService {
             .concat(validation.missingRequired.map((label) => `${label} is required.`)),
         );
       }
+      const missingContext = reportContextMissing(report as never);
+      if (missingContext.length > 0) {
+        throw new BadRequestException(`Report context is incomplete: ${missingContext.join(', ')}. Bind an approved checklist before sign-out.`);
+      }
 
       const version = report.version + 1;
       const verificationCode =
@@ -286,6 +291,8 @@ export class ReportsService {
             datasetVersion: report.datasetVersion,
             datasetPublicationDate: report.datasetPublicationDate,
             stagingEdition: report.stagingEdition,
+            codingEdition: report.codingEdition,
+            contextBound: true,
             data: validation.data,
             narrative: report.narrative,
             reason: null,
@@ -327,10 +334,11 @@ export class ReportsService {
     checklistId: string,
     actor: AuthenticatedUser,
     reason?: string,
+    codingEdition?: string,
   ): Promise<ReportDetail> {
     const report = await this.reportModel.findById(reportId).exec();
     if (!report) throw new NotFoundException('Report not found.');
-    if (report.status !== 'DRAFT') throw new ConflictException('Checklist context can only be set while the report is a draft.');
+    if (report.status !== 'DRAFT' && report.status !== 'SIGNED_OUT') throw new ConflictException('Checklist context can only be set on a draft or signed report before amendment/addendum.');
     const checklist = await this.histoConfigModel
       .findOne({ _id: new Types.ObjectId(checklistId), type: 'CHECKLIST', status: 'ACTIVE' })
       .exec();
@@ -355,6 +363,8 @@ export class ReportsService {
     report.stagingEdition = selectedEdition;
     report.stagingEditionExpected = expected;
     report.stagingEditionMismatchReason = mismatchReason;
+    report.codingEdition = codingEdition ?? 'ICDO3_2';
+    report.contextBound = true;
     await report.save();
     await this.audit.record({
       action: 'UPDATE',
@@ -363,6 +373,40 @@ export class ReportsService {
       caseId: report.caseId.toString(),
       after: { checklistCode: report.checklistCode, checklistVersion: report.checklistVersion, datasetName: report.datasetName, datasetVersion: report.datasetVersion, stagingEdition: report.stagingEdition, mismatchReason },
       metadata: { actor: actor.email, action: 'CHECKLIST_CONTEXT' },
+    });
+    return this.getById(reportId);
+  }
+
+  async addAddendum(
+    reportId: string,
+    addendumText: string,
+    actor: AuthenticatedUser,
+  ): Promise<ReportDetail> {
+    if (!addendumText?.trim()) throw new BadRequestException('Addendum text is required.');
+    await withTransaction(this.connection, async (session) => {
+      const report = await this.reportModel.findById(reportId).session(session).exec();
+      if (!report) throw new NotFoundException('Report not found.');
+      if (report.status !== 'SIGNED_OUT' && report.status !== 'AMENDED') {
+        throw new ConflictException('Only a signed report can receive an addendum.');
+      }
+      const missingContext = reportContextMissing(report as never);
+      if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
+      const version = report.version + 1;
+      report.version = version;
+      report.addenda = [...(report.addenda ?? []), { text: addendumText.trim(), addedBy: new Types.ObjectId(actor.id), addedAt: new Date() }];
+      await report.save({ session });
+      await this.versionModel.create([
+        {
+          reportId: report._id, caseId: report.caseId, version, action: 'ADDENDUM',
+          checklistCode: report.checklistCode, checklistVersion: report.checklistVersion,
+          datasetName: report.datasetName, datasetVersion: report.datasetVersion,
+          datasetPublicationDate: report.datasetPublicationDate, stagingEdition: report.stagingEdition,
+          codingEdition: report.codingEdition, contextBound: true, addendumText: addendumText.trim(),
+          data: report.data, narrative: report.narrative, reason: null,
+          createdBy: new Types.ObjectId(actor.id),
+        },
+      ], { session });
+      await this.audit.record({ action: 'UPDATE', entityType: 'Report', entityId: report._id.toString(), caseId: report.caseId.toString(), after: { version, addendumText: addendumText.trim() }, metadata: { actor: actor.email } }, session);
     });
     return this.getById(reportId);
   }
@@ -378,6 +422,8 @@ export class ReportsService {
       if (!canAmendReport(report.status)) {
         throw new ConflictException('Only a signed-out report can be amended.');
       }
+      const missingContext = reportContextMissing(report as never);
+      if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
       const content = this.parseContent(report.protocolSnapshot.content);
       const candidate = dto.data ?? report.data;
       const validation = validateReportData(content, candidate);
@@ -432,6 +478,8 @@ export class ReportsService {
             datasetVersion: report.datasetVersion,
             datasetPublicationDate: report.datasetPublicationDate,
             stagingEdition: report.stagingEdition,
+            codingEdition: report.codingEdition,
+            contextBound: true,
             data: validation.data,
             narrative: report.narrative,
             reason: dto.reason,

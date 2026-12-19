@@ -262,12 +262,15 @@ export interface ReportProtocolSnapshot {
 export interface ReportVersion {
   id: string;
   version: number;
-  action: 'SIGN_OUT' | 'AMEND';
+  action: 'SIGN_OUT' | 'AMEND' | 'ADDENDUM';
   checklistCode?: string | null;
   checklistVersion?: number | null;
   datasetName?: string | null;
   datasetVersion?: string | null;
   stagingEdition?: string | null;
+  codingEdition?: string | null;
+  contextBound?: boolean;
+  addendumText?: string | null;
   data: ReportData;
   narrative: string;
   reason: string | null;
@@ -289,6 +292,9 @@ export interface ReportDetail {
   stagingEdition?: string | null;
   stagingEditionExpected?: string | null;
   stagingEditionMismatchReason?: string | null;
+  codingEdition?: string | null;
+  contextBound?: boolean;
+  addenda?: Array<{ text: string; addedAt: string }>;
   data: ReportData;
   narrative: string;
   version: number;
