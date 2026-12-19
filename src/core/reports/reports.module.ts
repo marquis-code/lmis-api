@@ -13,6 +13,7 @@ import { ReportVersionModelName, ReportVersionSchema } from './report-version.sc
 import { ReportModelName, ReportSchema } from './report.schema';
 import { ReportsController } from './reports.controller';
 import { HistopathologyConfigModelName, HistopathologyConfigSchema } from '../../disciplines/histopathology/phase5/phase5-config.schema';
+import { HistopathologyCredentialModelName, HistopathologyCredentialSchema } from '../../disciplines/histopathology/phase5/phase5-credential.schema';
 import { ReportPortsModule } from './report-ports';
 import { TestRequestsModule } from '../test-requests/test-requests.module';
 import { ReportsService } from './reports.service';
@@ -27,6 +28,7 @@ import { ReportsService } from './reports.service';
       { name: UserModelName, schema: UserSchema },
       { name: LabModelName, schema: LabSchema },
       { name: HistopathologyConfigModelName, schema: HistopathologyConfigSchema },
+      { name: HistopathologyCredentialModelName, schema: HistopathologyCredentialSchema },
     ]),
     CustodyModule,
     JobsModule,

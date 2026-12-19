@@ -93,7 +93,7 @@ export class ReportsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: SignOutReportDto,
   ): Promise<ReportDetail> {
-    return this.reportsService.signOut(id, user, dto.password);
+    return this.reportsService.signOut(id, user, dto.password, dto.pin);
   }
 
   @Post(':id/addendum')

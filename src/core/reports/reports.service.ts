@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Model, Types, type ClientSession, type Connection } from 'mongoose';
@@ -38,6 +39,7 @@ import { PatientModelName, type PatientEntity } from '../patients/patient.schema
 import { QaService } from '../../extensions/qa/qa.service';
 import { TerminologyService } from '../../extensions/terminology/terminology.service';
 import { HistopathologyConfigModelName } from '../../disciplines/histopathology/phase5/phase5-config.schema';
+import { HistopathologyCredentialModelName } from '../../disciplines/histopathology/phase5/phase5-credential.schema';
 import { UserModelName, type UserEntity } from '../users/user.schema';
 import { ReportAssemblerService } from './report-assembler.service';
 import { ReportPortRegistry, type GeneratedPdf } from './report-ports';
@@ -65,6 +67,7 @@ export class ReportsService {
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
     @InjectModel(LabModelName) private readonly labModel: Model<LabEntity>,
     @InjectModel(HistopathologyConfigModelName) private readonly histoConfigModel: Model<any>,
+    @InjectModel(HistopathologyCredentialModelName) private readonly credentialModel: Model<any>,
     private readonly assembler: ReportAssemblerService,
     private readonly workflow: CaseWorkflowService,
     private readonly testRequests: TestRequestsService,
@@ -223,11 +226,15 @@ export class ReportsService {
     return this.getById(reportId);
   }
 
-  async signOut(reportId: string, actor: AuthenticatedUser, password: string): Promise<ReportDetail> {
-    const signer = await this.userModel.findById(actor.id).select('+passwordHash').exec();
-    if (!signer || !(await verifyPassword(password, signer.passwordHash))) {
-      throw new UnauthorizedException('Password confirmation failed. The report was not signed.');
+  async signOut(reportId: string, actor: AuthenticatedUser, password?: string, pin?: string): Promise<ReportDetail> {
+    const signer = await this.userModel.findById(actor.id).select('+passwordHash +pinHash').exec();
+    const passwordOk = Boolean(password && signer && (await verifyPassword(password, signer.passwordHash)));
+    const pinOk = Boolean(pin && signer?.pinHash && (await verifyPassword(pin, signer.pinHash)));
+    if (!signer || (!passwordOk && !pinOk)) {
+      throw new UnauthorizedException('Password or PIN confirmation failed. The report was not signed.');
     }
+    const credential = await this.credentialModel.findOne({ userId: new Types.ObjectId(actor.id), active: true, expiresAt: { $gt: new Date() }, competencyExpiresAt: { $gt: new Date() } }).exec();
+    if (!credential) throw new ForbiddenException('A valid current professional credential and competency assessment is required to sign out.');
     await withTransaction(this.connection, async (session) => {
       const report = await this.reportModel.findById(reportId).session(session).exec();
       if (!report) throw new NotFoundException('Report not found.');
@@ -347,8 +354,10 @@ export class ReportsService {
       .findOne({ type: 'STAGING_EDITION', code: checklist.code, status: 'ACTIVE' })
       .sort({ version: -1 })
       .exec();
-    const selectedEdition = setting?.stagingEdition ?? 'AJCC_8';
-    const expected = checklist.stagingEditionExpected ?? checklist.stagingEdition ?? null;
+    if (!setting?.stagingEdition) throw new ConflictException('No confirmed staging edition is configured for this cancer type.');
+    if (!checklist.stagingEditionVerified || !checklist.stagingEditionExpected) throw new ConflictException('The checklist staging edition is UNVERIFIED; the pathologist must confirm it first.');
+    const selectedEdition = setting.stagingEdition;
+    const expected = checklist.stagingEditionExpected;
     let mismatchReason: string | null = report.stagingEditionMismatchReason ?? null;
     if (expected && selectedEdition !== expected) {
       if (!reason?.trim()) throw new ConflictException('The selected staging edition differs from the checklist edition. A reason is required.');

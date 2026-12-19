@@ -31,6 +31,18 @@ export class Phase5ConfigController {
     return this.config.confirmLicence(id, body, user.id);
   }
 
+  @Post('checklists/seed')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN')
+  seedChecklists() { return this.config.seedChecklists(); }
+
+  @Get('checklists/inactive')
+  @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
+  inactiveChecklists() { return this.config.inactiveChecklists(); }
+
+  @Post('checklists/:id/confirm-staging')
+  @Roles('PATHOLOGIST', 'SUPER_ADMIN')
+  confirmStaging(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.config.confirmStaging(id, body, user.id); }
+
   @Post(':id/approve')
   @Roles('SUPER_ADMIN', 'LAB_ADMIN', 'PATHOLOGIST')
   approve(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) { return this.config.approve(id, body, user.id); }

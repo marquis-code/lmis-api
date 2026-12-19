@@ -12,6 +12,7 @@ export interface UserEntity {
   email: string;
   phone: string | null;
   passwordHash: string;
+  pinHash?: string | null;
   role: Role;
   subspecialties: string[];
   disciplines: Discipline[];
@@ -31,6 +32,7 @@ export const UserSchema = new Schema<UserEntity>(
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 160 },
     phone: { type: String, default: null, maxlength: 40 },
     passwordHash: { type: String, required: true, select: false },
+    pinHash: { type: String, default: null, select: false },
     role: { type: String, enum: ROLES, required: true },
     subspecialties: { type: [String], default: [] },
     disciplines: {

@@ -13,6 +13,7 @@
     "test:watch": "jest --config jest.config.cjs --watch",
     "test:cov": "jest --config jest.config.cjs --coverage",
     "test:e2e": "jest --config test/jest-e2e.config.cjs --runInBand",
+    "test:e2e:phase5": "jest --config test/jest-e2e.config.cjs --runInBand test/phase5-report-http.e2e-spec.ts",
     "seed": "ts-node src/seed/run-seed.ts",
     "seed:reset": "SEED_RESET=true ts-node src/seed/run-seed.ts",
     "bootstrap:superadmin": "ts-node src/seed/bootstrap-superadmin.ts",

@@ -67,11 +67,19 @@ export class UpdateReportDto {
 }
 
 export class SignOutReportDto {
-  @ApiProperty({ description: 'Re-enter your password to confirm your identity before signing.' })
+  @ApiPropertyOptional({ description: 'Re-enter your password to confirm your identity before signing.' })
+  @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(200)
-  password!: string;
+  password?: string;
+
+  @ApiPropertyOptional({ description: 'Re-enter your signing PIN.' })
+  @IsOptional()
+  @IsString()
+  @MinLength(4)
+  @MaxLength(200)
+  pin?: string;
 }
 
 export class ReleaseReportDto {
