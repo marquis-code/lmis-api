@@ -30,7 +30,7 @@ jobs:
             [ "$primary" = "true" ] && break
             sleep 2
           done
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --dir shared build
       - run: pnpm build
       - run: pnpm test --runInBand
