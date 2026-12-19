@@ -6,6 +6,7 @@ import { SpecimenModelName, SpecimenSchema } from '../../../core/specimens/speci
 import { BlockModelName, BlockSchema } from './block.schema';
 import { BlocksController } from './blocks.controller';
 import { BlocksService } from './blocks.service';
+import { Phase5BlockStateService } from '../phase5/phase5-block-state.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { BlocksService } from './blocks.service';
     CustodyModule,
   ],
   controllers: [BlocksController],
-  providers: [BlocksService],
+  providers: [BlocksService, Phase5BlockStateService],
   exports: [BlocksService],
 })
 export class BlocksModule {}

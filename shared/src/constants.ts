@@ -79,6 +79,10 @@ export type CustodyEntityType = (typeof CUSTODY_ENTITY_TYPES)[number];
 /** States of a physical entity. The value is always derived from the latest custody event. */
 export const PHYSICAL_STATES = [
   'ACCESSIONED',
+  'RECEIVED',
+  'DECALCIFYING',
+  'PROCESSED',
+  'REPROCESS',
   'GROSSED',
   'PROCESSING',
   'EMBEDDED',
@@ -94,6 +98,10 @@ export type PhysicalState = (typeof PHYSICAL_STATES)[number];
 
 export const PHYSICAL_STATE_LABELS: Record<PhysicalState, string> = {
   ACCESSIONED: 'Accessioned',
+  RECEIVED: 'Received',
+  DECALCIFYING: 'Decalcifying',
+  PROCESSED: 'Processed',
+  REPROCESS: 'Reprocess',
   GROSSED: 'Grossed',
   PROCESSING: 'Processing',
   EMBEDDED: 'Embedded',

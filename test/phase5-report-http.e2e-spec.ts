@@ -28,12 +28,14 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
   let pathA: Types.ObjectId;
   let pathB: Types.ObjectId;
   let noCredA: Types.ObjectId;
+  let adminA: Types.ObjectId;
   let checklistId: Types.ObjectId;
   let protocolContent: ProtocolContent;
   let protocolA: Types.ObjectId;
   let tokenA: string;
   let tokenB: string;
   let tokenNoCred: string;
+  let tokenAdmin: string;
   let caseCounter = 0;
   const tmpRoot = path.resolve(process.cwd(), '.phase5-http-tmp');
   const uri = process.env.MONGODB_TEST_URI ?? 'mongodb://127.0.0.1:27017/histo_phase5_http?replicaSet=rs0&directConnection=true';
@@ -80,7 +82,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
 
   async function seed() {
     labA = new Types.ObjectId(); labB = new Types.ObjectId();
-    pathA = new Types.ObjectId(); pathB = new Types.ObjectId(); noCredA = new Types.ObjectId();
+    pathA = new Types.ObjectId(); pathB = new Types.ObjectId(); noCredA = new Types.ObjectId(); adminA = new Types.ObjectId();
     const now = new Date();
     const passwordHash = await hashPassword(PASSWORD);
     const pinHash = await hashPassword(PIN);
@@ -94,7 +96,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
       _id: id, labId, name: email, email, phone: null, passwordHash, pinHash: id.equals(pathA) ? pinHash : null, role: 'PATHOLOGIST', subspecialties: ['Breast'], disciplines: ['HISTOPATHOLOGY'], active: true, refreshTokenHash: null, lastLoginAt: null, createdAt: now, updatedAt: now, ...opts,
     });
     await connection.collection('users').insertMany([
-      user(pathA, labA, `path-a-${unique}@test.local`), user(pathB, labB, `path-b-${unique}@test.local`), user(noCredA, labA, `path-nocred-${unique}@test.local`),
+      user(pathA, labA, `path-a-${unique}@test.local`), user(pathB, labB, `path-b-${unique}@test.local`), user(noCredA, labA, `path-nocred-${unique}@test.local`), user(adminA, labA, `admin-${unique}@test.local`, { role: 'LAB_ADMIN' }),
     ]);
     await connection.collection('histopathology_credentials').insertMany([
       { _id: new Types.ObjectId(), labId: labA, userId: pathA, credentialType: 'MDCN', credentialNumber: 'MDCN-1', issuingBody: 'MDCN', expiresAt: new Date(Date.now() + 86400000), competencyAssessedAt: now, competencyExpiresAt: new Date(Date.now() + 86400000), active: true, createdAt: now, updatedAt: now },
@@ -111,6 +113,7 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     tokenA = await login('P5A', `path-a-${unique}@test.local`);
     tokenB = await login('P5B', `path-b-${unique}@test.local`);
     tokenNoCred = await login('P5A', `path-nocred-${unique}@test.local`);
+    tokenAdmin = await login('P5A', `admin-${unique}@test.local`);
   }
 
   async function login(labCode: string, email: string): Promise<string> {
@@ -236,5 +239,13 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     expect(user?.signOutLockedUntil).toBeInstanceOf(Date);
     const failedAudits = await connection.collection('audit_logs').find({ action: 'SIGN_OUT', entityId: report, 'after.status': 'FAILED' }).toArray();
     expect(failedAudits.length).toBeGreaterThanOrEqual(5);
+    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenB)).expect(403);
+    await request(http).post(`/api/users/${pathA}/unlock-signout`).set(auth(tokenAdmin)).expect(201);
+    const unlocked = await connection.collection('users').findOne({ _id: pathA });
+    expect(unlocked?.signOutLockedUntil).toBeNull();
+    const lockNotices = await connection.collection('notifications').find({ type: 'SIGN_OUT_LOCKED' }).toArray();
+    expect(lockNotices.length).toBeGreaterThan(0);
+    const unlockNotices = await connection.collection('notifications').find({ type: 'SIGN_OUT_UNLOCKED' }).toArray();
+    expect(unlockNotices.length).toBeGreaterThan(0);
   });
 });

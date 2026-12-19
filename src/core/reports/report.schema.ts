@@ -33,6 +33,7 @@ export interface ReportEntity {
   stagingEditionMismatchReason: string | null;
   codingEdition: string | null;
   contextBound: boolean;
+  legacyBlockStatuses: Array<{ blockId: string; status: string }>;
   addenda: Array<{ text: string; addedBy: Types.ObjectId | null; addedAt: Date }>;
   status: ReportStatus;
   data: ReportData;
@@ -81,6 +82,7 @@ export const ReportSchema = new Schema<ReportEntity>(
     stagingEditionMismatchReason: { type: String, default: null },
     codingEdition: { type: String, default: null },
     contextBound: { type: Boolean, default: false },
+    legacyBlockStatuses: { type: [Object], default: [] },
     addenda: { type: [Object], default: [] },
     status: { type: String, enum: REPORT_STATUSES, required: true, default: 'DRAFT' },
     data: { type: Schema.Types.Mixed, default: {} },

@@ -20,6 +20,7 @@
     "bootstrap:superadmin:dist": "node dist/seed/bootstrap-superadmin.js",
     "migrate:phase15": "ts-node src/migrations/phase15-backfill.ts",
     "migrate:phase15:dist": "node dist/migrations/phase15-backfill.js",
+    "migrate:phase5-block-state:dry-run": "ts-node src/migrations/phase5-block-state-dry-run.ts",
     "seed:demo-users": "ts-node src/seed/demo-users.ts",
     "seed:demo-users:dist": "node dist/seed/demo-users.js",
     "migrate:demo-tenant": "ts-node src/migrations/demo-tenant-rename.ts",

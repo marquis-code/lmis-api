@@ -41,6 +41,7 @@ import { QaService } from '../../extensions/qa/qa.service';
 import { TerminologyService } from '../../extensions/terminology/terminology.service';
 import { HistopathologyConfigModelName } from '../../disciplines/histopathology/phase5/phase5-config.schema';
 import { HistopathologyCredentialModelName } from '../../disciplines/histopathology/phase5/phase5-credential.schema';
+import { NotificationService } from '../notifications/notification.service';
 import { UserModelName, type UserEntity } from '../users/user.schema';
 import { ReportAssemblerService } from './report-assembler.service';
 import { ReportPortRegistry, type GeneratedPdf } from './report-ports';
@@ -78,6 +79,7 @@ export class ReportsService {
     private readonly config: ConfigService,
     private readonly qa: QaService,
     private readonly terminology: TerminologyService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async getByCase(caseId: string): Promise<ReportDetail | null> {
@@ -243,6 +245,18 @@ export class ReportsService {
         signer.signOutLockedUntil = lockUntil;
         signer.signOutLastFailedAt = new Date();
         await signer.save();
+        if (lockUntil) {
+          await this.notifications.send({
+            labId: signer.labId.toString(),
+            type: 'SIGN_OUT_LOCKED',
+            title: 'Sign-out locked',
+            body: `Too many failed sign-out attempts. Sign-out is locked until ${lockUntil.toISOString()}.`,
+            channels: ['IN_APP', 'EMAIL'],
+            recipient: { email: signer.email, name: signer.name },
+            userId: signer._id.toString(),
+            metadata: { lockedUntil: lockUntil.toISOString() },
+          }).catch((error) => this.logger.warn(`Could not send sign-out lock notice: ${String(error)}`));
+        }
       }
       await this.auditFailedSignOut(reportId, actor, 'invalid_password_or_pin');
       throw new UnauthorizedException('Password or PIN confirmation failed. The report was not signed.');

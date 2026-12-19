@@ -20,6 +20,8 @@ export interface BlockEntity {
   slideCount: number;
   lastEventAt: Date | null;
   notes: string | null;
+  version: number;
+  legacyStatus: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +40,8 @@ export const BlockSchema = new Schema<BlockEntity>(
     slideCount: { type: Number, default: 0 },
     lastEventAt: { type: Date, default: null },
     notes: { type: String, default: null },
+    version: { type: Number, default: 0 },
+    legacyStatus: { type: String, default: null },
   },
   baseSchemaOptions('blocks'),
 );

@@ -37,6 +37,7 @@ export interface SlideEntity {
   wsiAddedAt: Date | null;
   wsiAddedBy: Types.ObjectId | null;
   wsiMetadata: Record<string, unknown>;
+  legacyBlockStatus: string | null;
   createdBy: Types.ObjectId | null;
   lastEventAt: Date | null;
   createdAt: Date;
@@ -68,6 +69,7 @@ export const SlideSchema = new Schema<SlideEntity>(
     wsiAddedAt: { type: Date, default: null },
     wsiAddedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     wsiMetadata: { type: Schema.Types.Mixed, default: {} },
+    legacyBlockStatus: { type: String, default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     lastEventAt: { type: Date, default: null },
   },

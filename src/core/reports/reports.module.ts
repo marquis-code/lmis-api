@@ -17,6 +17,7 @@ import { HistopathologyCredentialModelName, HistopathologyCredentialSchema } fro
 import { ReportPortsModule } from './report-ports';
 import { TestRequestsModule } from '../test-requests/test-requests.module';
 import { ReportsService } from './reports.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { ReportsService } from './reports.service';
     TerminologyModule,
     ReportPortsModule,
     TestRequestsModule,
+    NotificationsModule,
   ],
   controllers: [ReportsController],
   providers: [ReportsService, ReportAssemblerService],

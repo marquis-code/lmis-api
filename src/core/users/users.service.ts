@@ -19,6 +19,7 @@ import { hashPassword } from '../../common/utils/crypto';
 import { withTransaction } from '../../common/utils/transaction';
 import { toUser, toUserSummary } from '../../common/serializers/entities';
 import { AuditService } from '../audit/audit.service';
+import { NotificationService } from '../notifications/notification.service';
 import { UserModelName, type UserEntity } from './user.schema';
 import type { CreateUserDto, UpdateUserDto, UserListQueryDto } from './dto/user.dto';
 
@@ -28,6 +29,7 @@ export class UsersService {
     @InjectModel(UserModelName) private readonly userModel: Model<UserEntity>,
     @InjectConnection() private readonly connection: Connection,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async list(query: UserListQueryDto): Promise<Paginated<UserDto>> {
@@ -165,6 +167,31 @@ export class UsersService {
       );
       return toUser(user);
     });
+  }
+
+  async unlockSignOut(id: string, actor: AuthenticatedUser): Promise<{ success: true }> {
+    const user = await this.userModel.findById(id).exec();
+    if (!user) throw new NotFoundException('User not found.');
+    user.signOutFailedAttempts = 0;
+    user.signOutLockedUntil = null;
+    user.signOutLastFailedAt = null;
+    await user.save();
+    await this.audit.record({
+      action: 'UPDATE',
+      entityType: 'User',
+      entityId: user._id.toString(),
+      metadata: { signOutUnlocked: true, targetUser: user.email, unlockedBy: actor.email },
+    });
+    await this.notifications.send({
+      labId: user.labId.toString(),
+      type: 'SIGN_OUT_UNLOCKED',
+      title: 'Sign-out access restored',
+      body: 'Your sign-out lock has been removed by an administrator. You can sign reports again.',
+      channels: ['IN_APP', 'EMAIL'],
+      recipient: { email: user.email, name: user.name },
+      userId: user._id.toString(),
+    });
+    return { success: true };
   }
 
   async resetPassword(
