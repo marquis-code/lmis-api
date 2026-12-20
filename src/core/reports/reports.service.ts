@@ -229,6 +229,10 @@ export class ReportsService {
     return this.getById(reportId);
   }
 
+  private legacySignOutMode(): boolean {
+    return process.env.PHASE5_LEGACY_SIGNOUT === 'true';
+  }
+
   async signOut(reportId: string, actor: AuthenticatedUser, password?: string, pin?: string): Promise<ReportDetail> {
     const signer = await this.userModel.findById(actor.id).select('+passwordHash +pinHash').exec();
     if (signer?.signOutLockedUntil && signer.signOutLockedUntil.getTime() > Date.now()) {
@@ -265,8 +269,10 @@ export class ReportsService {
     signer.signOutLockedUntil = null;
     signer.signOutLastFailedAt = null;
     await signer.save();
-    const credential = await this.credentialModel.findOne({ userId: new Types.ObjectId(actor.id), active: true, expiresAt: { $gt: new Date() }, competencyExpiresAt: { $gt: new Date() } }).exec();
-    if (!credential) throw new ForbiddenException('A valid current professional credential and competency assessment is required to sign out.');
+    if (!this.legacySignOutMode()) {
+      const credential = await this.credentialModel.findOne({ userId: new Types.ObjectId(actor.id), active: true, expiresAt: { $gt: new Date() }, competencyExpiresAt: { $gt: new Date() } }).exec();
+      if (!credential) throw new ForbiddenException('A valid current professional credential and competency assessment is required to sign out.');
+    }
     await withTransaction(this.connection, async (session) => {
       const report = await this.reportModel.findById(reportId).session(session).exec();
       if (!report) throw new NotFoundException('Report not found.');
@@ -286,9 +292,11 @@ export class ReportsService {
             .concat(validation.missingRequired.map((label) => `${label} is required.`)),
         );
       }
-      const missingContext = reportContextMissing(report as never);
-      if (missingContext.length > 0) {
-        throw new BadRequestException(`Report context is incomplete: ${missingContext.join(', ')}. Bind an approved checklist before sign-out.`);
+      if (!this.legacySignOutMode()) {
+        const missingContext = reportContextMissing(report as never);
+        if (missingContext.length > 0) {
+          throw new BadRequestException(`Report context is incomplete: ${missingContext.join(', ')}. Bind an approved checklist before sign-out.`);
+        }
       }
 
       const version = report.version + 1;
@@ -440,8 +448,10 @@ export class ReportsService {
       if (report.status !== 'SIGNED_OUT' && report.status !== 'AMENDED') {
         throw new ConflictException('Only a signed report can receive an addendum.');
       }
-      const missingContext = reportContextMissing(report as never);
-      if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
+      if (!this.legacySignOutMode()) {
+        const missingContext = reportContextMissing(report as never);
+        if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
+      }
       const version = report.version + 1;
       report.version = version;
       report.addenda = [...(report.addenda ?? []), { text: addendumText.trim(), addedBy: new Types.ObjectId(actor.id), addedAt: new Date() }];
@@ -473,8 +483,10 @@ export class ReportsService {
       if (!canAmendReport(report.status)) {
         throw new ConflictException('Only a signed-out report can be amended.');
       }
-      const missingContext = reportContextMissing(report as never);
-      if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
+      if (!this.legacySignOutMode()) {
+        const missingContext = reportContextMissing(report as never);
+        if (missingContext.length > 0) throw new ConflictException(`Report context is incomplete: ${missingContext.join(', ')}.`);
+      }
       const content = this.parseContent(report.protocolSnapshot.content);
       const candidate = dto.data ?? report.data;
       const validation = validateReportData(content, candidate);

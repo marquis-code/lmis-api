@@ -249,4 +249,18 @@ describe('Phase 5 report HTTP (real MongoDB)', () => {
     const unlockNotices = await connection.collection('notifications').find({ type: 'SIGN_OUT_UNLOCKED' }).toArray();
     expect(unlockNotices.length).toBeGreaterThan(0);
   });
+
+  it('allows legacy sign-out only when the release flag is explicitly enabled', async () => {
+    const report = await createReport();
+    await complete(report);
+    process.env.PHASE5_LEGACY_SIGNOUT = 'true';
+    try {
+      const signed = await request(http).post(`/api/reports/${report}/sign-out`).set(auth(tokenNoCred)).send({ password: PASSWORD }).expect(201);
+      expect(signed.body.contextBound).toBe(false);
+      await request(http).get(`/api/reports/${report}`).set(auth(tokenB)).expect(404);
+      await request(http).post(`/api/reports/${report}/sign-out`).set(auth(tokenB)).send({ password: PASSWORD }).expect(404);
+    } finally {
+      delete process.env.PHASE5_LEGACY_SIGNOUT;
+    }
+  });
 });
